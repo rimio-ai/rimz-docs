@@ -38,8 +38,8 @@ export function DotField({ className, variant = 'hero' }: { className?: string; 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
-    const COLS = variant === 'hero' ? 150 : 120;
-    const ROWS = variant === 'hero' ? 64 : 22;
+    const COLS = variant === 'hero' ? 106 : 120;
+    const ROWS = variant === 'hero' ? 45 : 22;
     const tilt = variant === 'hero' ? 0.22 : 0;
     const xs = Array.from({ length: COLS }, (_, i) => (i / (COLS - 1) - 0.5) * 9);
     const wave = new Float64Array(COLS);
