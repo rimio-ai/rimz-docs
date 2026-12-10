@@ -12,9 +12,10 @@ rimz remote update <name> [target] [same pairs as add] [--no-mux]
 rimz remote rename <old> <new>
 rimz remote rm <name>
 rimz remote list [--json]            # alias: ls
+rimz remote ports [--json]
 ```
 
-Every subcommand also takes the [global flags](/docs/reference/cli#global-flags). `--mux`, `--zellij`, and `--tmux` matter on `connect`, `add`, and `update` only.
+Every subcommand also takes the [global flags](/docs/reference/cli#global-flags). `--mux`, `--zellij`, and `--tmux` matter on `add`, `update`, and a terminal `connect` only.
 
 ## Targets
 
@@ -39,7 +40,7 @@ rimz remote connect dev --no-reconnect                   # one ssh run, no super
 rimz remote connect dev --no-resume                      # do not recover prior agents
 ```
 
-By default the connection is supervised: RimZ keeps an SSH ControlMaster open, reconnects after a drop, measures the link for the sidebar badge, and forwards new dev-server ports. It ends when you detach or the remote room ends. `--no-reconnect` hands the terminal to a single `ssh` run with none of that.
+By default the connection is supervised: RimZ keeps an SSH ControlMaster open, reconnects after a drop, measures the link for the sidebar badge, and forwards new dev-server ports. It ends when you detach, use the SSH escape `~.`, or the remote room ends. The exception is the one plain interactive `ssh` attempt RimZ falls back to when the first connection needs a password, two-factor, or host-key prompt: there `~.` closes the SSH connection itself and counts as a drop. `--no-reconnect` hands the terminal to a single `ssh` run with none of that.
 
 | Flag | Effect |
 | --- | --- |
@@ -51,7 +52,7 @@ By default the connection is supervised: RimZ keeps an SSH ControlMaster open, r
 | `--web-port <port>` | The local browser port for `--web`, by default derived from the session name in `8300..8399`. Requires `--web`. |
 | `--attach` | Connect even when stdin or stdout is not a terminal. |
 | `--no-attach`, `--print` | Print the `ssh` command instead of running it, to inspect or wrap it. |
-| `--mux <zellij\|tmux>`, `--zellij`, `--tmux` | Backend the host's `rimz` uses, overriding the alias's saved `mux`. |
+| `--mux <zellij\|tmux>`, `--zellij`, `--tmux` | Backend the host's `rimz` uses, overriding the alias's saved `mux`. Not passed to the host with `--web`. |
 
 Without `--attach` or `--print`, `connect` runs `ssh` only when both stdin and stdout are terminals; otherwise it prints the command on stdout and one notice on stderr explaining that nothing was connected and suggesting `--attach`. Explicit `--print` or `--no-attach` adds no fallback notice. The printed command runs directly in a shell without a local reconnect supervisor or an outer terminal bracket. `--web` has no command to print: without a terminal, pass `--attach` to run the tunnel; with `--print`, drop that flag.
 
@@ -63,21 +64,21 @@ The host's `rimz` compares its version with yours before it enters the room:
 
 | Difference | Result |
 | --- | --- |
-| Patch, or a version that does not parse | A warning, then the room. |
-| Minor | Refused. The error tells you to upgrade the older side (`rimz remote setup` upgrades the host) or retry with `--force-version`, which turns the refusal into a warning. |
+| Patch, or a version that does not parse | A warning, then the room; the warning is not repeated on reconnect. |
+| Minor | Refused. The error tells you to upgrade the older side (`rimz remote setup` upgrades the host) or retry with `--force-version`, which turns the refusal into a warning (not repeated on reconnect). |
 | Major | Refused, with the same upgrade fix. `--force-version` does not apply. |
 
-`--force-version` is never saved on an alias.
+On a supervised connection, the host's refusal names both versions and their difference; the following local line supplies the upgrade command for your actual target. Without supervision the host includes the full upgrade advice itself. `--force-version` is never saved on an alias.
 
 ### Port forwarding
 
-A supervised terminal connection forwards a remote dev server to the same port on your machine when the server starts listening after you attach. The listener must belong to your remote user, use port 1024 or above, and bind a loopback or wildcard address. The local end binds only `127.0.0.1`, and a local port already in use is skipped. Discovery reads the host's `/proc`, so it works on Linux hosts only. `--no-reconnect` and `--web` connections never forward.
+A supervised terminal connection forwards a remote dev server started from the room, before or after you attach. At least one process owning the listener must carry the room's inherited environment. The listener must belong to your remote user, use port 1024 or above, and bind a loopback or wildcard address. Agent CLIs' own room-started listeners qualify too; a server that strips its environment does not. The local end binds only `127.0.0.1`. It uses the same port when free; otherwise it tries the next 16 higher ports, then an OS-assigned port. A remap sends a terminal notification naming the local port, subject to notification preferences. Discovery reads the host's `/proc`, so it works on Linux hosts only. `--no-reconnect` and `--web` connections never forward. An older host without room-scoped reports keeps the first report as a baseline and forwards only newly appearing ports.
 
-Two ceilings bound a busy host: discovery keeps the 32 lowest qualifying ports, and at most 16 forwards stay open at once. A port skipped because the local end was busy is retried when the remote listener stops and starts again, not when you reconnect, so free the local port before you restart the remote server. The guide walks through it in [Ports forward themselves](/docs/agents/remote#ports-forward-themselves); limits and timing are in [remote internals](https://github.com/rimio-ai/rimz/blob/main/docs/internals/remote.md?ref=docs#port-auto-forwarding).
+Two ceilings bound a busy host: discovery keeps the 32 lowest qualifying room-started ports, and at most 16 forwards stay open at once. Other rooms' listeners do not consume the discovery cap. A remote port keeps its chosen local port for the whole connection, including server restarts, unless that local port becomes busy at reopen. A listener over the forward limit waits for a slot. An SSH refusal is retried only after the remote listener disappears from a report and returns. The guide walks through it in [Ports forward themselves](/docs/agents/remote#ports-forward-themselves); limits and timing are in [remote internals](https://github.com/rimio-ai/rimz/blob/main/docs/internals/remote.md?ref=docs#port-auto-forwarding).
 
 ### Exit codes
 
-A supervised `connect` exits `0` when you detach or the remote room ends. A fatal SSH run preserves its exit status and prints the fix on stderr; a local path preflight refusal exits `67`. Signal death and other local errors exit `1`.
+A supervised `connect` exits `0` when you detach, use the SSH escape `~.` (except in the interactive fallback above), or the remote room ends. A fatal SSH run preserves its exit status and prints the fix on stderr; a local path preflight refusal exits `67`. Signal death and other local errors exit `1`.
 
 With or without `--no-reconnect`, the host's refusals come through as their own codes. Browser preparation also preserves the known host refusal codes below; other preparation failures exit `1`.
 
@@ -88,6 +89,38 @@ With or without `--no-reconnect`, the host's refusals come through as their own 
 | `67` | The explicit path does not exist on the host. |
 | `127` | `rimz` is not on the host's `PATH`. Run `rimz remote setup`. |
 | `255` | `ssh` could not connect or the connection dropped. |
+
+## Inspect forwarded ports
+
+`rimz remote ports [--json]` shows the current connection when run in a participant room with a fresh link sidecar. Otherwise it lists live supervised connections on this machine, oldest first, including those waiting for their first SSH connection. The connection header names the host; machine groups also name the original target and supervisor pid. `--web` and `--no-reconnect` connections are not listed.
+
+Rows have `REMOTE`, `LOCAL`, `STATE`, `SINCE`, and `REASON` columns. `SINCE` is the age of the current state, not the connection. A busy port does not need a remembered notification: the remapped local port stays here for the whole connection.
+
+| State | Reason |
+| --- | --- |
+| `forwarded` | The local and remote ports match. |
+| `remapped` | `{remote} is busy here`; use the `LOCAL` port. |
+| `reopening` | `link reconnecting`; an existing forward is waiting to be restored after the link was replaced. |
+| `not forwarded` | `over the 16-forward limit`, `ssh refused: {error}`, or `no free local port`. |
+| `unknown` | `state not understood by this RimZ`; the peer reported a newer state. |
+
+A connection with forwarding disabled says `auto-forward is off for this connection`; one without listeners says `no listeners forwarded yet`. A connection from an older laptop says `no forward data from this connection`. With no live local record, the machine view says `no rimz remote connect is running on this machine`.
+
+```console
+$ rimz remote ports
+1 connection on this machine
+
+connection to dev-box (dev; pid 1234)
+REMOTE  LOCAL  STATE          SINCE  REASON
+3000    3001   remapped       6m     3000 is busy here
+5173    5173   forwarded      6m
+8080    8080   reopening      6m     link reconnecting
+8081    -      not forwarded  6m     over the 16-forward limit
+9000    9000   not forwarded  6m     ssh refused: administratively prohibited
+9001    -      not forwarded  6m     no free local port
+```
+
+`--json` prints `{"scope":"connection"|"machine","connections":[...]}`. Each record has `target`, `host`, `pid`, `started_at_ms`, `at_ms`, `auto_forward`, and `forwards`. `started_at_ms` is the supervisor's start, including the initial wait, and does not reset when SSH connects. Entries have `remote`, optional `local`, `state` (`forwarded`, `reopening`, `limit`, `refused`, `no_local_port`, or `unknown` for an unrecognized peer state), `age_secs`, and `error` only on refusal. A legacy sidecar gives an empty `connections` array. The command exits `0` when its inputs can be read, including empty and not-forwarded results.
 
 ## Saved aliases
 
@@ -153,20 +186,20 @@ dev-box
 
 ## Install rimz on the host
 
-`rimz remote setup` installs this client's release on a host over SSH, dropping any prerelease or build suffix from the version to select its release tag. `--latest` selects the newest release instead. It takes a saved alias, a raw target, or a bare `[user@]host`, and needs only `ssh` locally.
+`rimz remote setup` installs this client's release on a host over SSH, dropping any prerelease or build suffix from the version to select its release tag. `--latest` selects the newest release instead. It takes a saved alias, a raw target, or a bare `[user@]host`, and needs only `ssh` locally. The host needs `uname`, `curl`, `mktemp`, `tar`, and `sha256sum` (Linux) or `shasum` (macOS).
 
 ```sh
 rimz remote setup dev-box
 ```
 
-On the host it runs these steps, and stops at the first that fails:
+The client runs one `ssh -t` session with `ConnectTimeout=10`. On the host it runs these steps, and stops at the first that fails:
 
 1. Detect the platform with `uname`. Prebuilt releases exist for Linux x86_64 and macOS (arm64 and x86_64); any other platform fails with `no prebuilt for <os>/<arch>`.
-2. Download the release archive and `SHA256SUMS` from `releases/download/v<X.Y.Z>/` with `curl`, into a temporary directory (`releases/latest/download/` with `--latest`).
+2. Download the release archive and `SHA256SUMS` from `https://github.com/rimio-ai/rimz/releases/download/v<X.Y.Z>/` with `curl`, into a temporary directory `~/.local/bin/.rimz-setup.XXXXXX` that is removed on exit (`releases/latest/download/` with `--latest`).
 3. Check the archive against `SHA256SUMS`.
 4. Install the binary to `~/.local/bin/rimz` with mode `0755`, replacing any binary there, and run `rimz --version`.
 
-Before connecting, stderr names the version being installed (or the latest release). On success the host prints `rimz <version> installed on <host> at ~/.local/bin/rimz`, using the installed binary's version, and the client names the `rimz remote connect` command to run next. A failure exits `1` and points at the [installation guide](/docs/getting-started/installation). If the pinned release does not exist (a development build ahead of releases), the download error names the missing tag and suggests rerunning with `--latest`. The default pin matches the host to your client after a version refusal. `connect` adds `~/.local/bin` to the `PATH` it runs `rimz` with, so the next connect finds the binary.
+Before connecting, stderr names the version being installed (or the latest release). On success the host prints `rimz <version> installed on <host> at ~/.local/bin/rimz`, using the installed binary's version, and the client names the `rimz remote connect` command to run next (with a `:<session-or-path>` placeholder after a bare host). A failure exits `1` and points at the [installation guide](/docs/getting-started/installation). If the pinned release does not exist (a development build ahead of releases), the download error names the missing tag and suggests rerunning with `--latest`. The default pin matches the host to your client after a version refusal. `connect` puts `~/.cargo/bin`, `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin` ahead of the host's `PATH` when it runs `rimz`, so the next connect finds the binary.
 
 ## Open a remote room in the browser
 
@@ -181,11 +214,11 @@ rimz: tunnel up — reconnects automatically; Ctrl-C stops
 It runs these steps:
 
 1. Run `rimz web open --print --json` on the host, which births the room if needed and ensures the host's shared browser daemon. When your terminal is interactive, the host asks its recovery question here.
-2. Bind a local browser port on `127.0.0.1`. Without `--web-port`, the port comes from the session name in `8300..8399`, so a room keeps the same URL between runs; a taken port moves to the next free one. With `--web-port`, that exact port is used and a taken port fails.
+2. Bind a local browser port on `127.0.0.1`. Without `--web-port`, the port comes from the session name in `8300..8399`, so a room keeps the same URL between runs; a taken port moves to the next free one in the range, and a full range fails with `no free local web tunnel port in 8300..8399`. With `--web-port`, that exact port is used and a taken port fails.
 3. Forward a second, ephemeral local port to the host's daemon over SSH.
 4. Relay browser traffic from the browser port to the forward, adding the host's Basic credential to each request. The credential is never printed and the browser shows no password prompt.
 5. Print the URL on stdout, open your browser best-effort, and print `rimz: tunnel up` on stderr.
 
-A supervised `--web` connection repeats steps 1 and 3 after a dropped link, prints `rimz: tunnel to <host> restored`, and keeps the same URL. With `--no-reconnect`, the command exits when the tunnel drops. `--web` does not forward dev-server ports. It refuses `--print` because a browser tunnel has no SSH command to print, and asks you to drop that flag. Without a terminal it instead asks you to pass `--attach` to run the tunnel anyway.
+A supervised `--web` connection repeats steps 1 and 3 after a dropped link, prints `rimz: tunnel to <host> restored`, and keeps the same URL. With `--no-reconnect`, step 5 prints `rimz: tunnel up — Ctrl-C stops`, and the command exits when the tunnel drops. `--web` does not forward dev-server ports, and does not pass `--mux`, `--zellij`, or `--tmux` to the host. It refuses `--print` because a browser tunnel has no SSH command to print, and asks you to drop that flag. Without a terminal it instead asks you to pass `--attach` to run the tunnel anyway.
 
 The browser room itself, and the host's `[web]` settings it needs, are [`rimz web`](/docs/reference/cli/web). The relay and tunnel mechanics are in [web internals](https://github.com/rimio-ai/rimz/blob/main/docs/internals/web.md?ref=docs#remote-rooms) and [remote internals](https://github.com/rimio-ai/rimz/blob/main/docs/internals/remote.md?ref=docs#web-tunnels).

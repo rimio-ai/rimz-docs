@@ -1,24 +1,24 @@
 ---
 title: "Agent support"
-description: "RimZ has a built-in adapter for thirteen coding agents. Each adapter reads the agent's own hooks, transcripts, and local files, and turns them into the sidebar card…"
+description: "RimZ has a built-in adapter for eighteen coding agents. Each adapter reads the agent's verified hooks, transcripts, or local files, and turns the available signals into…"
 ---
-RimZ has a built-in adapter for thirteen coding agents. Each adapter reads the agent's own hooks, transcripts, and local files, and turns them into the sidebar card, `rimz asks`, spend figures, and launch argv. The agent CLI runs stock, you answer it in its own UI, and the provider's web, desktop, and mobile apps keep working. This page answers, per agent: what the card shows, which files and flags RimZ touches, and where the gaps are. How the adapter boundary works is [the agent model](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/model.md?ref=docs).
+RimZ has a built-in adapter for eighteen coding agents. Each adapter reads the agent's verified hooks, transcripts, or local files, and turns the available signals into the sidebar card, `rimz asks`, spend figures, and launch argv. The agent CLI runs stock, you answer it in its own UI, and the provider's web, desktop, and mobile apps keep working. This page answers, per agent: what the card shows, which files and flags RimZ touches, and where the gaps are. How the adapter boundary works is [the agent model](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/model.md?ref=docs).
 
-Each agent sits in a support tier. The tier is how much the author runs it day to day; every agent in every tier is wired against its documented surface and covered by tests. An experimental agent can still carry a wide surface, as the [compatibility matrix](#the-compatibility-matrix) shows.
+Each agent sits in a support tier. The tier is how much the author runs it day to day. Every agent in every tier is wired against its documented surface and covered by tests, and an experimental agent can still carry a wide surface, as the [compatibility matrix](#the-compatibility-matrix) shows.
 
 | Tier | Agents | What to expect |
 | --- | --- | --- |
 | Supported | Claude Code, Codex | Wired end to end and run constantly. |
 | Alpha | Pi, OpenCode | Close behind the supported pair. |
-| Experimental | Antigravity, Copilot, Droid, Cursor, Amp, Kiro CLI, Qwen Code, Kimi Code, Grok Build | Mostly works; expect the occasional bug and [report it](https://github.com/rimio-ai/rimz/issues). |
+| Experimental | Antigravity, Copilot, Droid, Amp, Kiro CLI, Qwen Code, Qoder, Kimi Code, Grok Build, Hermes Agent, OMP, Muse Code, MiniMax Code, DeepSeek | Mostly works. Expect the occasional bug and [report it](https://github.com/rimio-ai/rimz/issues). |
 
 RimZ tracks each agent's latest release. Where a feature needs a minimum agent version, this page names it next to the feature.
 
 ## Check coverage on your machine
 
-`rimz coverage` prints the capability grid with the limit behind every cell, and `rimz coverage --wiring` adds the [wiring matrix](#the-wiring-matrix) and the [lifecycle hook grid](#the-lifecycle-hook-surface). Every adapter declares its own coverage, and a test holds the declarations to the matrices on this page. The command's output, flags, and JSON shape are in [check adapter coverage](/docs/reference/cli/maintenance#check-adapter-coverage).
+`rimz coverage` prints each built-in adapter's tested support level (`Full`, `Usable`, or `not yet Usable`), per-area progress, and any missing Usable elements, followed by the capability grid with the limit behind every cell. `rimz coverage --wiring` adds the [wiring matrix](#the-wiring-matrix) and the [lifecycle hook grid](#the-lifecycle-hook-surface). Built-in levels and progress come from the embedded support report, and the grids render each adapter's own coverage declarations; a test holds the [compatibility matrix](#the-compatibility-matrix) on this page to those declarations. The command's output, flags, and JSON shape are in [check adapter coverage](/docs/reference/cli/maintenance#check-adapter-coverage).
 
-The terminal grids differ from this page in two ways. Cells print `✓` where this page shows ● or ✓, `!` where it shows ◐, and `✗` for ✗. Rows follow the adapter registry (claude, codex, amp, copilot, kimi, pi, opencode, antigravity, cursor, droid, kiro, qwen, grok) instead of tier order, and loaded [process plugins](#third-party-plugins) follow the built-ins.
+The terminal grids differ from this page in two ways. Cells print `✓` where this page shows ● or ✓, `!` where it shows ◐, and `✗` for ✗. Rows follow the adapter registry (claude, codex, amp, copilot, kimi, pi, opencode, antigravity, droid, kiro, qwen, grok, hermes, qoder, omp, muse, minimax, deepseek) instead of tier order, and loaded [process plugins](#third-party-plugins) follow the built-ins.
 
 ## What the marks mean
 
@@ -30,7 +30,7 @@ A mark says what you see on the card and when you see it. Two tests settle every
 | ◐ partial | A working version with a stated limit: part of the detail, or all of it late. `rimz coverage` names the limit. |
 | ✗ unsupported | The agent exposes nothing RimZ can show for this capability. |
 
-How RimZ gets a figure does not change its mark. A value read from a wrapped statusline and one read from a transcript tail both count as full when the card shows the same complete, live result; a native hook that carries half the story counts as partial. The mechanism is the [wiring matrix](#the-wiring-matrix).
+How RimZ gets a figure does not change its mark. A value read from a wrapped statusline and one read from a transcript tail both count as full when the card shows the same complete, live result. A native hook that carries half the story counts as partial. The mechanism is the [wiring matrix](#the-wiring-matrix).
 
 ## The six capabilities
 
@@ -38,21 +38,21 @@ Each capability is one thing a card or command shows you. State is the base the 
 
 | Capability | What it covers | ● full | ◐ partial | ✗ unsupported |
 | --- | --- | --- | --- | --- |
-| State | The card appears at session start, follows working, waiting, and idle, and clears when the session ends. | Every transition lands, and the card matches the pane. | RimZ reads the lifecycle from a local store instead of being told, so the card can drift: a cancel or failure can read as an ordinary stop. | No live state; the pane shows as a plain process row. |
-| Live | While a turn runs: context-window fill, the token breakdown (input, output, cache), and a dollar figure. | All three, moving during the turn. | Some of it: a fill percentage without token counts, totals without the breakdown, an estimated price instead of a billed one, or figures that update only at the turn boundary. | No numbers; the card carries state only. |
-| History | Past sessions readable end to end, with per-turn tokens and dollars feeding [`rimz stats`](/docs/reference/cli/stats), the provider dashboard, and the heatmap. | Transcripts, tokens, and dollars, complete across sessions. | Sessions read back, but dollars are estimated locally or missing. | No archive RimZ can read. |
+| State | The card appears at session start, follows working, waiting, and idle, and clears when the session ends. | Every transition lands, and the card matches the pane. | The card can drift: local-store updates can lag, a cancel or failure can read as an ordinary stop, or background work can outlive a reported turn end. | No live state. The pane shows as a plain process row. |
+| Live | While a turn runs: context-window fill, the token breakdown (input, output, cache), and a dollar figure. | All three, moving during the turn. | Some of it: a fill percentage without token counts, totals without the breakdown, an estimated price instead of a billed one, or figures that update only at the turn boundary. | No numbers. The card carries state only. |
+| History | Past sessions readable end to end, with per-turn tokens and dollars feeding [`rimz stats`](/docs/reference/cli/stats), the provider dashboard, and the heatmap. | Transcripts, tokens, and dollars, complete across sessions. | Sessions read back, but dollars are estimated locally, incomplete, or missing. | No archive RimZ can read. |
 | Account | Your login, plan, and usage windows (a 5-hour and weekly pair, monthly credits, a prepaid balance) with fill and reset time. | Plan and windows, with usage counted against them. | Identity and plan with no usage, windows with no plan, or a quota the provider publishes as display-only. | No readable account surface. |
-| Ask | An agent stops and needs you: the card raises Waiting and the cockpit counts it. | The question's text and options reach [`rimz asks`](/docs/reference/cli/asks) and the card, so you can read it without opening the pane. | The card raises Waiting and routes you to the pane, where the question stays in the agent's UI; `rimz asks` stays empty. | A blocked agent looks like a working one. |
-| Subagents | Child agents nested under the parent card. | Children appear as they start and update as they work, with name, task, and model. | Children arrive late (often when the parent's turn ends) or without part of that detail. | Children stay invisible; the parent shows a long turn. |
+| Ask | An agent stops and needs you: the card raises Waiting and the cockpit counts it. | The question's text and options reach [`rimz asks`](/docs/reference/cli/asks) and the card, so you can read it without opening the pane. | Only some prompts are tracked, or Waiting routes you to the pane without question detail in `rimz asks`. | A blocked agent looks like a working one. |
+| Subagents | Child agents nested under the parent card. | Children appear as they start and update as they work, with name, task, and model. | Children arrive late (often when the parent's turn ends) or without part of that detail. | Children stay invisible. The parent shows a long turn. |
 
 A few cells need more than the table says:
 
 - State stays full for agents that publish no session-end event. Their card clears on the next sidebar refresh after the pane is gone, the same tick every card refreshes on.
-- A History partial splits reading from accounting. `rimz agents logs` and `rimz agents history` still replay the session, while the provider dashboard shows the agent's session count with tokens and dollars blank.
+- A History partial splits reading from accounting. `rimz agents logs` and `rimz agents history` still replay the session, while the provider dashboard may show tokens and dollars blank or incomplete. OMP counts main-session usage but excludes task-child files.
 - Answering is separate from Ask. Every agent takes its answer in its own UI, and `rimz answer` adds an out-of-band path for Claude, Codex, and Pi ([what each agent accepts](/docs/reference/cli/asks#what-each-agent-accepts)).
 - Claude Code children also carry a running token count and an elapsed clock. The child row shows both for any agent that reports them.
 
-Claude Code and Codex history also times responses for the Models `tok/s` figure in [`rimz stats`](/docs/reference/cli/stats) and [`rimz agents attribution`](/docs/reference/cli/agents#attribution). Stats scopes timing to its selected window; attribution scopes it to the report's agents. Other adapters retain their history coverage but supply no response timing.
+Claude Code, Codex, and Antigravity history also times responses for the Models `tok/s` figure in [`rimz stats`](/docs/reference/cli/stats) and [`rimz agents attribution`](/docs/reference/cli/agents#attribution). Stats scopes timing to its selected window, and attribution scopes it to the report's agents. Antigravity times only responses that call a tool, so a response that ends a turn with plain text is left out of the rate, and a tool call that waits on the user for approval or a question may count that wait, since that case was not measured. Other adapters keep their history coverage but supply no response timing.
 
 ## The compatibility matrix
 
@@ -67,12 +67,17 @@ One row per agent, in tier order. Run `rimz coverage` for the limit behind every
 | Antigravity | ● | ◐ | ◐ | ● | ◐ | ◐ |
 | Copilot | ● | ◐ | ◐ | ◐ | ● | ◐ |
 | Droid | ● | ◐ | ◐ | ✗ | ● | ✗ |
-| Cursor | ● | ◐ | ◐ | ◐ | ◐ | ◐ |
 | Amp | ● | ✗ | ✗ | ◐ | ◐ | ✗ |
 | Kiro | ◐ | ◐ | ◐ | ✗ | ◐ | ✗ |
 | Qwen | ● | ◐ | ◐ | ◐ | ● | ● |
+| Qoder | ● | ✗ | ✗ | ✗ | ● | ◐ |
 | Kimi | ● | ◐ | ◐ | ● | ● | ◐ |
-| Grok | ● | ◐ | ● | ◐ | ● | ◐ |
+| Grok | ● | ◐ | ● | ● | ● | ◐ |
+| Hermes | ● | ◐ | ✗ | ✗ | ◐ | ◐ |
+| OMP | ◐ | ◐ | ◐ | ◐ | ◐ | ✗ |
+| Muse | ● | ✗ | ✗ | ✗ | ◐ | ✗ |
+| MiniMax Code | ◐ | ◐ | ✗ | ✗ | ◐ | ✗ |
+| DeepSeek | ● | ◐ | ◐ | ◐ | ◐ | ● |
 
 <sub>● full · ◐ partial · ✗ unsupported</sub>
 
@@ -80,33 +85,40 @@ A ✗ is a declared absence with a stated reason in `rimz coverage`, so a missin
 
 ## Notes on the alpha and experimental set
 
-These are the gaps you will notice, per agent, beyond what the matrix and `rimz coverage` state. The files `rimz hooks install` writes for each agent, and what uninstall restores, are in [what install writes](/docs/reference/cli/hooks-trust#what-install-writes). Each agent's [mapping doc](#per-agent-mappings) has the full rationale.
+These are the gaps you will notice, per agent in matrix order, beyond what the matrix and `rimz coverage` state. Amp has no notes. The files `rimz hooks install` writes for each agent, and what uninstall restores, are in [what install writes](/docs/reference/cli/hooks-trust#what-install-writes). Each agent's [mapping doc](#per-agent-mappings) has the full rationale.
+
+### OpenCode
+
+- OpenCode 2.1.4 plain full-TUI shared-service clients show one card for the conversation on screen, including its title and usage. A background tab's permission or form ask takes the card until answered. The home route keeps the last conversation's card unless it is deleted. Explicit `--server` clients stay silent.
+- Messaging and advanced controls require a RimZ-launched agent. See [OpenCode's mapping and limits](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_opencode.md?ref=docs#known-gaps).
+- Plain `opencode mini` on the shared service is untracked and shows a process row instead of an idle agent card. For mini started by hand, use `opencode mini --standalone`, or disable OpenCode's service machine-wide with `opencode service set disabled true` (undo with `opencode service unset disabled`). RimZ never changes that setting.
+- Mini's native footer keys differ from the full TUI, so answer in its pane. `rimz answer` is unsupported for every OpenCode frontend.
 
 ### Antigravity
 
+- Named accounts need Linux and `bwrap`; `shared` (the default) runs on `~/.gemini/antigravity-cli` with only the account's login files bound over it, and `standalone` mounts the account's own directory ([accounts](/docs/reference/cli/accounts)).
+- `agy` is an alias of `antigravity`: `harness: agy` and the harness base `agents/agy.md` work as their `antigravity` spellings do.
 - Permission prompts and questions stay in Antigravity's UI, because RimZ installs no permission hook. An open prompt raises Waiting and routes you to the pane.
-- Context and tokens are live from the wrapped statusline. The dollar figure prices the current turn only, so it does not count toward room spend or [budget caps](/docs/reference/cli/budget).
-- History replays every past session and adds no dollars to `rimz stats`.
-- Children come from the parent's `invoke_subagent` transcript records, which the CLI writes late, so a fan-out often appears as the parent's turn ends. A worktree, `branch`, or `share` child stays a root card while its validated siblings nest.
-- Every error stop is terminal: a supervised run does not survive a provider limit, and [auto-continue](/docs/harness/loops#auto-continue) never arms.
-- Yolo does not approve implementation plans (since 1.3.2). Only the user's `artifactReviewPolicy` setting lifts plan review; RimZ does not change it.
+- `--add-dir` opens each directory as an agy workspace: agy loads its `AGENTS.md`, `.agents/rules`, and `.agents/skills` and runs its `.agents/hooks.json`, without a trust prompt for it. The launch warns.
+- A [folder-trust grant](/docs/reference/cli/hooks-trust#agent-folder-trust) on the main repository covers its subdirectories and worktrees, pull-request worktrees included: a launch there passes the folder to agy as trust for that session, so agy does not ask again.
+- Context, tokens, plan, and the Gemini 5h and weekly quota windows are live from the wrapped statusline. The card's dollar figure is the session's total at list price, priced from its transcript as the file grows, so it shows from the first priced response and moves mid-turn. It counts toward room spend and per-agent and room [budget caps](/docs/reference/cli/budget), never account caps.
+- History replays every past session and prices its tokens at list price in `rimz stats`. A model the price book has no exact entry for shows tokens without dollars.
+- Tool activity comes from the `PostToolUse` hook on file-edit tools only.
+- A bare `/compact` compacts and is confirmed by its own hooks. It takes no instruction, and `rimz agents history` leaves the command out.
+- Children come from the parent's `invoke_subagent` transcript records (both 1.1.2 `INVOKE_SUBAGENT` results and 1.5.x `GENERIC` spawn acknowledgements), which give a child its name and task at its parent's next tool hook or stop after the record reaches disk. A child joins its parent at its own first hook, before those records exist, when its parent is the only live Antigravity conversation on that pane and runs in the child's workspace; otherwise it stays unlinked until then. A worktree, `branch`, or `share` child stays a root card while its validated siblings nest.
+- Background commands appear in `background_shells` and the card's waits list from the first `Stop` after Antigravity backgrounds them until they finish or are killed.
+- A `Stop` with a non-empty string error surfaces the provider's message on the card; wording naming a rate or spend limit pauses the card, arms [auto-continue](/docs/harness/loops#auto-continue) at the refill the stop names (or a spent Gemini quota window's later reset), and holds a supervised subagent run open until that refill when it falls within the [hold limit](/docs/reference/cli/subagents#a-child-paused-on-a-provider-limit), failing the run at once with the refill on record when it lies further out, as a weekly quota's does. A 429 code in agy's status form pauses the card as a rate limit whatever the wording. A 5xx code in that form, a generic 404 (`NotFound` / `NOT_FOUND` with `Requested entity was not found.`), a status of `Unavailable`, `Internal`, or `DeadlineExceeded` with no code, or agy's `unknown model key <KEY>: model not found` wording (bare or inside a 404 status form) pauses the card as an overload instead, and either pause keeps any supervised run open, a loop attempt's included. Any other HTTP or gRPC code in that form stays `failed`; an error with neither reads by the same wording rules every provider shares, so overload wording pauses it too.
+- Yolo does not approve implementation plans (since 1.3.2). Only the user's `artifactReviewPolicy` setting lifts plan review, and RimZ does not change it.
 
 ### Copilot
 
-- With RimZ's hooks installed, launches refuse when effective `disableAllHooks` is true. Explicit ask launches also refuse a local non-manual `defaultPermissionMode`; the error names the settings file and fix. RimZ takes each key from the first file that sets it: `.github/copilot/settings.local.json`, then `.github/copilot/settings.json`, then your user `settings.json`.
-- The wrapped statusline supplies the resolved model, effort, context tokens, and cumulative session tokens. The live dollar figure comes from the session's AI credits at $0.01 per credit, or is an estimate at that model when credits are absent; when the statusline is missing or replaced, RimZ falls back to OpenTelemetry metadata.
+- With RimZ's hooks installed, launches refuse when effective `disableAllHooks` is true. Explicit ask launches also refuse a local non-manual `defaultPermissionMode`, and the error names the settings file and fix. RimZ takes each key from the first file that sets it: `.github/copilot/settings.local.json`, then `.github/copilot/settings.json`, then your user `settings.json`.
+- The wrapped statusline supplies the resolved model, effort, context tokens, and cumulative session tokens. The live dollar figure comes from the session's AI credits at $0.01 per credit, or is an estimate at that model when credits are absent. When the statusline is missing or replaced, RimZ falls back to OpenTelemetry metadata.
 - That fallback needs a local telemetry file. An OTLP exporter configured in the environment sends the telemetry elsewhere, so RimZ warns `Copilot direct-launch enrichment is unavailable because an OTLP exporter is configured; set COPILOT_OTEL_FILE_EXPORTER_PATH to retain a file source` and the card keeps lifecycle alone. Point `COPILOT_OTEL_FILE_EXPORTER_PATH` at a file to keep both.
 - History adds per-model tokens and credit-metered dollars (local estimates where credits are absent) to `rimz stats` and the provider dashboard. These are not an account billing ledger.
-- Tool questions and elicitation dialogs raise Waiting. Tool questions clear when the tool completes; elicitation waits clear on subsequent lifecycle activity.
-- Children appear with their model when they start, show their tool activity, and report their exact token total when they finish. A child's permission prompt arrives on the parent session, so the parent card waits. An approved shell command clears it when the child's command finishes; a denied or non-shell request clears at the parent's next hook.
+- Tool questions and elicitation dialogs raise Waiting. Tool questions clear when the tool completes. Elicitation waits clear on later lifecycle activity.
+- Children appear with their model when they start, show their tool activity, and report their exact token total when they finish. A child's permission prompt arrives on the parent session, so the parent card waits. An approved shell command clears the wait when the child's command finishes. A denied or non-shell request clears at the parent's next hook.
 - The account shows the plan and the monthly `cr`, `cht`, and `prm` windows. There are no 5-hour or weekly windows, and IDE completions, extra credits, account dollars, and remote control are unsupported.
-
-### Cursor
-
-- Cursor's `AskQuestion` and plan-approval ("Ready to build?") prompts have no hooks. RimZ detects an open one from Cursor's local state, raises Waiting, and routes you to the pane; `rimz asks` stays empty and `rimz answer` is unsupported.
-- A later message clears a plan wait. Dismissing the plan prompt with Esc or `p` leaves the card waiting until the next turn, because Cursor records no change.
-- The installed CLI accepts `subagentStart` and `subagentStop` hooks but never fires them. RimZ reads children from the chats store when the parent's next hook fires, often at turn end.
-- RimZ prices each generation locally. The running session total counts toward agent and room [budgets](/docs/reference/cli/budget); provider billing, account spend, and `rimz stats` dollars are unavailable.
 
 ### Droid
 
@@ -119,206 +131,373 @@ These are the gaps you will notice, per agent, beyond what the matrix and `rimz 
 
 - Turns, tool calls, and session exits arrive through the global hook file `rimz hooks install kiro` manages, which needs Kiro CLI 2.31.0 or later.
 - Kiro's local session store still supplies the card before the first prompt, pending approvals, context, and history.
-- A cancelled turn releases `message --wait` and `agents wait` while a sidebar runs. Errored turns still wait out the deadline; supervised `-p` runs do so on both cancel and error.
-- A pending tool approval or native question raises Waiting; answer it in Kiro's pane, not through `rimz asks` or `rimz answer`.
-- Live details show the model, effort, and session title; context usage is a percentage only.
-
-### Kimi
-
-- Kimi Code 2.1.1 or later is required. Installation refuses a detected older version with `kimi upgrade -y`; an unknown version does not block installation.
-- Invalid hook entries block installation and preview without changing the config. Fix or remove the named entry: Kimi Code ignores every hook while one entry is invalid.
-- `TurnStarted` opens main-agent background turns; user turns still open through `UserPromptSubmit` alone.
-- Children appear at the next recorded root hook after their durable spawn record lands. Failed children settle as failed; cancelled and timed-out children show as finished. Finished children stay closed on resume.
-- The main wire distinguishes child-fired turn ends from parent boundaries. A child's compaction still shows on the parent card; cancellation can leave it compacting until the next root signal.
-- Parent live dollars, lifetime spend, and fleet spend include child wires; parent context tokens remain main-only.
+- Cancelled and errored turns release `agents wait` while a sidebar runs. Supervised `-p` runs still wait out the deadline on both cancel and error.
+- A pending tool approval or native question raises Waiting. Answer it in Kiro's pane, since `rimz asks` and `rimz answer` do not carry it.
+- Live details show the model, effort, and session title. Context usage is a percentage only.
 
 ### Qwen
 
 - Qwen's quota is scoped to the exact provider account (region and API key), not to the CLI. A fresh supervised or loop launch reads only that account's cached Coding Plan windows: a spent window stops the launch before any pane or run record exists, and another account's window cannot stop it.
-- Interactive launches, resume, fork, wait, and auto-continue ignore the quota. See [budgets: one model, five scopes](/docs/agents/budget#one-model-five-scopes).
+- Interactive launches, resume, fork, wait, and auto-continue ignore the quota. See [budgets: one model, four scopes](/docs/agents/budget#one-model-four-scopes).
+
+### Qoder
+
+- Launches `qodercli` 1.1.72 or newer, with an initial task passed through `-i`. Upgrade with `qodercli update` if RimZ refuses an older release.
+- Permission prompts, plan approvals, and questions reach `rimz asks`. Answer them in Qoder's pane. Children nest by agent type, without child tokens or transcript replay.
+- Live context, tokens, dollars, history, and account quota are unavailable. Qoder's local token figures are normally hidden, and Credits have no established dollar conversion.
+- A fresh worktree needs folder trust before hooks can report, and launch warns until it has it. Run `rimz trust grant --harness qoder` there before launching: answering Qoder's trust prompt in the pane saves the decision, but that launch has already lost its session-start hook, so the card stays a launch placeholder.
+- Disabled hooks refuse launch, naming the settings file and fix. Use `QODER_CONFIG_DIR` for a custom home. `--config-dir`, `QODER_CLI_HOME`, and `QODER_CONFIG_DIR_NAME` refuse, because the installed hooks would be in a different home.
+
+### Kimi
+
+- Kimi Code 2.1.1 or later is required. Installation refuses a detected older version with `kimi upgrade -y`. An unknown version does not block installation.
+- Invalid hook entries block installation and preview without changing the config. Fix or remove the named entry: Kimi Code ignores every hook while one entry is invalid.
+- `TurnStarted` opens main-agent background turns. User turns still open through `UserPromptSubmit` alone.
+- Children appear at the next recorded root hook after their durable spawn record lands. Failed children settle as failed, and cancelled and timed-out children show as finished. Finished children stay closed on resume.
+- The main wire distinguishes child-fired turn ends from parent boundaries. A child's compaction still shows on the parent card, and cancellation can leave it compacting until the next root signal.
+- Parent live dollars, lifetime spend, and fleet spend include child wires. Parent context tokens remain main-only.
 
 ### Grok
 
-- RimZ installs passive global hooks only; every permission decision stays in Grok's TUI.
+- Grok Build 2.0.0 or later (unified channel) is required. Launch and hook installation refuse a detected older version and ask you to run `grok update`; an unreadable or missing version abstains.
+- RimZ installs passive global hooks, a reversible `[ui.status_line]`, and a reversible `[mcp_servers.rimz]` table in `config.toml`. Every permission decision stays in Grok's TUI.
 - A running Grok session reads its hook registry as a snapshot taken at start, so `rimz hooks install` leaves that session calling whatever was registered before. Press `r` in Grok's Hooks tab, or start a new session, to pick up the installed hooks.
 - Permission, plan, diff-review, and question prompts reach `rimz asks` through Grok's `Notification` hook.
 - Errored and cancelled turns end through Grok's `StopFailure` and `StopCancelled` hooks, and child agents resolve from their own session hooks.
-- Launch reminders reach Grok through `--rules`.
+- Fresh prompts launch the interactive TUI with `-- <prompt>`, launch reminders arrive through `--rules`, and system prompts replace through `--system-prompt-file`. `--max-turns` is refused because Grok's TUI ignores it silently.
 - Idle notifications rest the card only when their timestamp is newer than its last activity.
-- Dollars land at each completed turn, native or locally priced. Mid-turn cost and account quota windows are unavailable.
+- Live tool counts arrive through `PostToolUse` and `PostToolUseFailure`, while historical per-tool counts are absent from `usage.json`.
+- RimZ's statusline feed supplies live context fill, model, effort, and version at turn boundaries. Daemon-routed turns do not report mid-turn fill. Session tokens and completed-turn dollars (native ticks or locally priced) come from `usage.json` after each turn.
+- Session logins show the plan tier and `lim` quota window from `grok usage --json`.
+- Folder trust reads `$GROK_HOME/trusted_folders.toml`, `GROK_FOLDER_TRUST` (tri-state: `0`/`false`/`off`/`no` disables the gate, `1`/`true`/`yes`/`on` re-enables it even over a config disable, and empty or unrecognized values defer to config), and `[folder_trust].enabled` in `config.toml` and `managed_config.toml` (`config.toml` overrides `managed_config.toml`). Inside Git and linked worktrees, grants key on the canonical main repository root; outside Git they key on the exact canonical directory, so `empty-dir` falls back to the caller's directory unless folder trust is off for that account (granting `~/.rimz/empty` does not cover per-agent folders). `rimz trust grant --harness grok` writes new trust files at mode `0600` and flips an existing `trusted = false` entry in place.
+- A root `Stop` with pending `backgroundTasks` or non-empty `sessionCrons` parks the turn, and pending `shell` tasks list in the card's waits section until a later `Stop` clears them.
+
+### Hermes
+
+- Hermes Agent 0.22.2 or later is required. RimZ merges its shell hooks into the top-level `hooks` key of `$HERMES_HOME/config.yaml` and launches the classic UI (`hermes chat --cli`). A `hermes --tui` session is not covered.
+- Hermes asks once per hook at the first interactive launch (`Allow this hook to run? [y/N]`). Answer `y` to each RimZ hook. Until you do, `rimz doctor` lists the unconsented events, and supervised runs, loops, and message replies refuse.
+- `hermes hooks doctor` reports `script missing or not executable` for `rimz hooks feed --source hermes`, as for any hook named by a bare command. Hermes still finds `rimz` on `PATH` when the hook runs.
+- Approvals, `sudo` prompts, and clarify questions raise Waiting. Answer them in Hermes's pane. Memory-write approvals and the secret, vault, and confirmation panels raise nothing.
+- The card shows the model and the context fill of the latest model request. Cost, history, account, and launch reminders are unsupported, and `hermes-plan` launches plain Hermes.
+- Named logins are refused: a separate `HERMES_HOME` does not isolate Hermes credentials.
+
+### OMP
+
+- OMP (Oh My Pi) is experimental, verified against the 18.11.1 prebuilt. Pi's adapter is independent.
+- Tool approvals and native `ask` questions raise Waiting, and their text and options reach `rimz asks`. Answer in the OMP pane, since `rimz answer` does not support OMP. Plan reviews are not tracked.
+- The card follows turn ends, but background work can continue afterwards. Failed manual compaction has no closing event, so the card can remain compacting until later activity.
+- Context, token split, model, and thinking level update live. Dollars reconcile at turn end from main-session assistant and standalone model-usage records. Task-child files and rows are excluded.
+- Provider rate-limit windows appear when reported. Login identity and plan are not read, and named RimZ accounts are unsupported.
+- Only the default `~/.omp/agent` home is wired. Launch preflight refuses non-default `OMP_PROFILE` (or `PI_PROFILE` when `OMP_PROFILE` is unset), nonempty `PI_CONFIG_DIR`, and nonempty `PI_CODING_AGENT_DIR`, with an unset fix. Empty, whitespace, and `default` profiles select default, and an empty `OMP_PROFILE` still overrides `PI_PROFILE`.
+- Raw `--no-extensions`, `--trusted-extension`, and `--profile` arguments can bypass reporting. Bun-run package installs are not detected, and the prebuilt `omp` is.
+
+### Muse
+
+- Muse Code 1.4.9 or later is required. Install refuses an older or unreadable version and asks you to update Muse. It writes a separate managed hook file and two settings and keeps your own hooks. [What install writes](/docs/reference/cli/hooks-trust#what-install-writes) names the paths and uninstall behavior.
+- Turns, model tool activity, and session exits update the card. Cancellation rests the card at Idle, and explicit user `!` shell actions do not start model activity.
+- Tool approvals raise Waiting and route you to Muse's pane. Questions and options stay there, and `rimz answer` is unsupported. Clarifying questions do not raise Waiting.
+- Native approval timing, and the empty reply's preservation of the approval UI, are not live-verified. An automatically approved call may briefly raise Waiting. The failure-stop mapping is documented-only, not captured against a real provider.
+- Live context, tokens, dollars, history, account details, and child cards are unsupported; only internal reminder children have been observed, and RimZ ignores their hooks. RimZ can send `/compact` to Muse's pane (without instructions, interrupting a running turn first); the card never shows compaction in progress because no compaction-start hook is installed, and a `SessionStart` with source `compact` would count as a finished compaction, though none has been observed.
+- Plan selects Muse's read-only profile, but real tool-call enforcement is unverified.
+- Initial prompts submit after `--`, but a prompt exactly equal to a Muse subcommand, such as `resume`, can open that command instead. Resume binds the card at the first prompt. Enterprise policy can override user managed-hook settings without the installer detecting it.
+
+### MiniMax Code
+
+- Launch with `minimax` or its alias `mcode`. RimZ runs the stock `mcode` CLI. Normal turns, root tool activity, and the selected model reach the card. Failed or cancelled turns leave it working until another prompt or session end.
+- Root tool approvals raise Waiting and route you to MiniMax's pane. Answer there. Child approvals, native questions, and plan approvals are not reported, and `rimz answer` is unsupported.
+- Context gauges, token counts, dollars, conversation history, account usage, and separate native child cards are unavailable.
+- RimZ adds no permission-mode flags. MiniMax keeps the mode in its `config.yaml` (default `auto`). Change it with `/permission` or Alt+M. Plan Mode has no verified launch switch.
+- If the plugin was disabled in MiniMax, run `mcode plugin enable rimz@local` in the same data-directory environment. RimZ checks installed files, not MiniMax's private disabled-plugin setting.
+- Launch prompts starting with `-` use a separator. Prompts equal to MiniMax subcommands, such as `exec`, still dispatch those commands instead of submitting text.
+
+### DeepSeek
+
+- Runs stock `dsh-tui` (and recognizes `dst` and `node <path>/dsh-tui`) on its native `dsh` backend. Non-interactive subcommands and `--backend` values other than `dsh` (`claude`, `codex`) stay plain process rows, and RimZ refuses non-`dsh` `--backend` flags in profile `args` or `--` launch arguments.
+- `rimz hooks install deepseek` writes RimZ's observation-only Cordis plugin to `$DSH_HOME/profiles/dsh-tui/rimz.mjs` and adds one `insert` entry to `$DSH_HOME/profiles/dsh-tui/cordis.patch.yml`, requiring `@deepseek-ai/dsh` 0.2.2-rc.5 or later when `dsh` is on `PATH`. With the plugin active, turns, tool activity, compaction, subagent child cards, approvals, plan reviews, native questions, and session end arrive live through hooks, and `rimz agents history` reads both live and exited sessions from `$DSH_HOME/sessions/` v4 logs (`session.v4.jsonl.zstd` or `session.v4.jsonl`). Sessions stored under `DSH_TUI_SESSION_ROOT` are not read.
+- With the plugin installed, `/new` and `/rewind` rebind the pane's card immediately, while detached `/fork` copies created and disposed without a turn are skipped so the source pane's card and launch identity stay untouched (resuming a fork via `--resume <id>` emits `session_start` with `forked: true`). Switching back to an earlier session still mounted in the same TUI (`/agentview` or `/resume`) keeps the card on the prior session while idle and rebinds on the returned-to session's next prompt. Concurrent background sessions in the same TUI process (`/bg` or background dispatch) share the pane's process identity, so an active or later-finishing background session can take over the card until the foreground starts its next turn.
+- Without the plugin installed, RimZ falls back to reading `$DSH_HOME/sessions/` v4 logs (`FullScan`), which trails dsh's 200 ms flush window (and leaves a crashed turn open on disk until resumed), shows an idle row until the first prompt hits disk, omits compaction and subagent child cards, keeps pending waits pane-only (outside `rimz asks`; opt-in `timed` mode clears Waiting once its pending `tool/result` lands), and resolves `rimz agents history` only while the pane is live. In fallback mode, `/new`, rewind, and session-tree branches rebind a fresh pane only on the new session's first prompt (`--resume <id>` panes stay pinned to that resumed id, and detached `/fork` stays on the source session until worked in or resumed); re-resuming an idle session whose trailing record is already `session/end-seed` or switching back to a still-mounted session leaves the card on the prior session; and a background session or two fresh panes sharing one working directory can move or swap bindings.
+- Tool approvals, `exit_plan_mode` plan reviews, and `ask_user_question` calls enter `rimz asks` and route you to DeepSeek's pane. Answer in DeepSeek's own UI, since `rimz answer` is unsupported.
+- [`rimz message`](/docs/reference/cli/message#when-a-message-lands) delivers through DeepSeek's composer keys (`Enter` for steer and command, `Tab`, `Space` 100 ms later, `Backspace` 100 ms later, then `Enter` 100 ms later for queue and boundary, `Esc` for interrupt). RimZ launches `dsh-tui` with `DSH_TUI_NO_LAUNCHPAD=1` and `DSH_TUI_WORKSPACE_TARGET=.` so fresh panes open directly in the chat composer (avoiding Launchpad's single-line paste flattening and the one-shot workspace home browser on fresh homes); hand-started panes left on Launchpad still submit single-line prompts through the same queue chord without opening the model picker, though `dsh-tui`'s Launchpad flattens newlines in multi-line pastes.
+- Live details show model, effort, engine version (from plugin hooks), context fill, cumulative tokens, and session dollars (including spawned subagent children); fill clears after compaction until the next assistant reply. Both `deepseek-official` (API key) and `deepseek-account` (sign-in) routes price as metered API spend through RimZ's shared price book at DeepSeek's standard (peak) USD list rates. The dollar figure is list-rate (peak) API spend rather than the actual wallet charge: off-peak usage bills at half price, and a CNY wallet bills at separate CNY rates (not the USD rates converted), so RimZ's dollars do not track a CNY balance's drawdown. For `deepseek-account` platform sign-ins (`$DSH_HOME/.credentials.yaml`), RimZ checks login status and reads prepaid normal and positive bonus wallet balances from `platform.deepseek.com` in their native currency (display-only `bal`/`bns` rows beside `api` in the sidebar and `BALANCE` in `rimz accounts`); API-key balances (`api.deepseek.com/user/balance`) are not queried, and platform grants expose no email, plan tier, or subscription quota windows.
+- Requested permission modes ride `DSH_PERMISSION_MODE` on fresh launches (`read-only`, `workspace-write`, `danger-full-access`), with no default so bare launches keep `~/.dsh-tui/permission.json`; Auto resolves to Ask (`workspace-write`) with a warning on stderr because `dsh` reserves and refuses `auto`, and resumed sessions keep their already recorded permission planes. Manual compaction types bare `/compact` (arguments ignored; refused mid-turn while busy, so `--hard` interrupts with `Esc` first), and RimZ does not enforce an `auto-compact` ceiling because `dsh-compaction-basic` auto-compacts natively. Model is refused and effort is skipped with a warning because `dsh-tui` reads `~/.dsh-tui/model.json` and `~/.dsh-tui/effort.json` globally with no per-launch override. Prompts launch through `dsh-tui -- <prompt>`, and recorded or store-only sessions resume through `dsh-tui --resume <id>`.
 
 ## Config homes and skills
 
-Each built-in agent keeps its settings, sessions, and credentials in a config home. RimZ reads from it, installs hooks into it, and binds it into the [sandbox](/docs/customization/configuration#agent-isolation).
+Each built-in agent resolves a config home. RimZ reads provider settings from it, installs hooks into it, and binds it into the [scoped view](/docs/customization/configuration#agent-isolation). Session stores can live elsewhere, as Muse's does.
 
-| Agent | Config home | Override | Skill root | Sandbox `skills` list | Host switch |
+| Agent | Config home | Override | Skill root | Scoped `skills` list | Host switch |
 | --- | --- | --- | --- | --- | --- |
 | Claude Code | `~/.claude` | first `CLAUDE_CONFIG_DIR` entry | `<home>/skills` | accepted | `--settings skillOverrides` |
 | Codex | `~/.codex` | `CODEX_HOME` | `~/.agents/skills` | accepted | `-c skills.config` |
 | Pi | `~/.pi/agent` | `PI_CODING_AGENT_DIR` | `~/.agents/skills` | accepted | none |
 | OpenCode | `~/.config/opencode` | `XDG_CONFIG_HOME` + `/opencode` | `~/.agents/skills` | refused | none |
-| Antigravity | `~/.gemini/antigravity-cli` | none | `~/.agents/skills` | refused | none |
+| Antigravity | `~/.gemini/antigravity-cli` | none | `~/.gemini/config/skills` | accepted | none |
 | Copilot | `~/.copilot` | `COPILOT_HOME` | `~/.agents/skills` | accepted | none |
 | Droid | `~/.factory` | none | `~/.agents/skills` | accepted | none |
-| Cursor | `~/.cursor` | `CURSOR_CONFIG_DIR`, else `XDG_CONFIG_HOME/cursor` | `~/.agents/skills` | accepted | none |
 | Amp | `~/.config/amp` | `XDG_CONFIG_HOME` + `/amp` | `~/.agents/skills` | refused | none |
 | Kiro | `~/.kiro` | absolute `KIRO_HOME`, excluding root and ancestors of `HOME` (including itself) | `<home>/skills` | refused | none |
+| Hermes | `~/.hermes` | absolute `HERMES_HOME`, excluding root and ancestors of `HOME` (including itself) | `<home>/skills` | refused | none |
 | Qwen | `~/.qwen` | `QWEN_HOME` | `<home>/skills` | accepted | none |
+| Qoder | `~/.qoder` | `QODER_CONFIG_DIR` | `<home>/skills` | accepted | none |
 | Kimi | `~/.kimi-code` | `KIMI_CODE_HOME` | `~/.agents/skills` | accepted | none |
 | Grok | `~/.grok` | `GROK_HOME` | `~/.agents/skills` | refused | none |
+| OMP | `~/.omp/agent` | none, and relocated homes are refused | `<home>/skills` | accepted | none |
+| Muse | `~/.config/muse` | `XDG_CONFIG_HOME` + `/muse` | `<home>/skills` | refused | none |
+| MiniMax Code | `~/.minimax` | nonempty `MINIMAX_DATA_DIR`, then `MAVIS_DATA_DIR` | none | refused | none |
+| DeepSeek | `~/.dsh` | absolute `DSH_HOME`, excluding root and ancestors of `HOME` (including itself) | none | refused | none |
 | Process plugin | none | none | none | refused | none |
 
-Host launches link [RimZ library skills](/docs/customization/configuration#skills) into the resolved skill root, including each named Claude account home, without replacing user-owned entries.
+Host launches link [RimZ library and pack skills](/docs/customization/configuration#skills) into the resolved skill root, including each named Claude account home, without replacing user-owned entries. Discovery prefers the provider root (RimZ-owned links skipped), then the project folder the provider reads under the launch checkout, then the library, then packs. Project skills under the launch checkout are never linked. Because the links land in the provider's own root, Claude, Amp, OMP, and Qoder load a linked library skill over a project skill of the same name, and Codex lists both. Pack conflicts have no winner unless a higher tier supplies the name or an exclusion removes a claimant.
 
-Claude Code and Codex also run under named accounts: RimZ sets the override variable to a separate config home per account when a room launches that provider. Other agents always use their default home. See [provider accounts](/docs/customization/accounts).
+A named provider account sets the adapter's home override to a separate directory when a room launches it. MiniMax uses `MINIMAX_DATA_DIR`, which relocates configuration, credentials, sessions, and plugins together. An explicit data-directory variable also disables MiniMax's Git auto-configuration. See [provider accounts](/docs/customization/accounts).
 
-Under `agents.isolation = "sandbox"` (Linux), RimZ binds each agent's config home from the launch environment and merges the RimZ skill library into the agent's skill root. The sandbox does not hide the rest of the host or move credentials. Project skills and Codex's `$CODEX_HOME/skills` stay outside the merged view. A profile `skills` list keeps the listed skills model-callable and makes the rest user-only; agents marked refused in the table fail the launch when a list is set. Host Claude makes unlisted skills user-only; host Codex hides them, including explicit invocation. Other host providers warn and run unrestricted. Duplicate or invalid names are parse errors under both. The profile rules are in [configuration: skills](/docs/customization/configuration#skills), and mount order and markers in [sandbox internals](https://github.com/rimio-ai/rimz/blob/main/docs/internals/sandbox.md?ref=docs#profile-skill-views).
+Under `agents.isolation = "scoped"` (Linux), RimZ binds each agent's config home from the launch environment and merges the same library and pack skill chain into the agent's skill root. The scoped view does not hide the rest of the host or move credentials. Codex's `$CODEX_HOME/skills` stays outside the merged view. Antigravity also reads `~/.gemini/antigravity-cli/skills`, `~/.gemini/skills`, and its plugins' `skills/`, which stay outside it too; on a duplicate name the `~/.gemini/antigravity-cli/skills` copy wins and the `~/.gemini/skills` copy loses to both other user roots, and a skill kept only in `~/.agents/skills` never reaches Antigravity.
+
+Project skills live in `<checkout>/.agents/skills`, where the checkout is the Git checkout enclosing the launch directory (a linked worktree's own), else that directory. Every built-in reads that folder itself except Claude (`<checkout>/.claude/skills` only, or the main checkout's in a linked worktree without one), Kiro (`.kiro/skills`), Qoder (`.qoder/skills`), and Hermes (only under a root listed in its `skills.trusted_project_dirs`); plugins read none. The scoped view merges the folder above the library for those four and leaves it native for the rest that have a skill root; MiniMax, DeepSeek, and plugins have no skill root, so they get no view. On the host, a profile list naming a skill found only there refuses those four and plugins, with the fix. No project folder supplies a `rimz-*` skill: RimZ resolves those from the provider root, the library, and packs only. Per-provider sources are in each [adapter reference](https://github.com/rimio-ai/rimz/blob/main/docs/externals/README.md?ref=docs), and the rules in [sandbox internals](https://github.com/rimio-ai/rimz/blob/main/docs/internals/sandbox.md?ref=docs#skill-roots-and-user-only-markers).
+
+A profile `skills` list keeps the listed skills model-callable and makes the rest user-only. A `rimz-*` skill whose [MCP tools](/docs/reference/cli/mcp) the launch serves is withheld the same way, listed or not, except on host Antigravity and host Pi (which have no host switch) and on OpenCode and Grok (which cannot mark skills user-only on the host or in scoped mode), where it stays callable. Under scoped isolation, an agent marked refused in the table fails the launch when a list is set. On host isolation, Claude makes unlisted skills user-only, Codex hides them (explicit invocation included), and other providers warn and run unrestricted, except that a listed skill found only in a project folder the provider does not read refuses the launch. Invalid names are parse errors. Markdown lists deduplicate names, and project TOML lists reject duplicates. The profile rules are in [configuration: skills](/docs/customization/configuration#skills), and mount order and markers in [sandbox internals](https://github.com/rimio-ai/rimz/blob/main/docs/internals/sandbox.md?ref=docs#profile-skill-views).
 
 ## Launch flags
 
-RimZ launches each agent with the provider's own flags. A typed profile field or `rimz agents` flag that an agent cannot express fails the launch before any pane opens, with an error that the agent "does not support profile field" and names the field. Raw profile `args` pass any other provider flag through unchanged, as do CLI arguments after `--`. Codex rejects `--remote X` or `--remote=X`, from either source, because managed panes run embedded with `--no-daemon`; remove `--remote` to launch. Codex requires 0.156.0 or newer for that flag on every launch, resume and fork. RimZ checks the resolved launch binary before opening a pane where possible, otherwise in the exec wrapper; an unreadable version passes without a verdict.
+RimZ launches each agent with the provider's own flags. An unsupported typed `model` or system-prompt field fails the launch before any pane opens, naming the field. Unsupported `effort`, `auto-compact`, `fast`, and `code-mode` warn and launch without that setting. Three refusals remain: Hermes and Antigravity refuse effort outside their level lists, naming the levels (Antigravity launches `max` at the model's highest level instead), OpenCode refuses effort outside the chosen model's live variants, and an invalid auto-compact count refuses. Raw profile `args` pass any other provider flag through unchanged, as do CLI arguments after `--`.
 
-OpenCode requires 2.0.0 or newer and runs with `--standalone` on every launch and resume. Launch, setup/install, and doctor refuse an older readable version with `opencode upgrade --major`; an unreadable version passes without a verdict. Fork and model presets are unsupported. Plan adds no arguments; select the plan agent interactively with Shift+Tab. The plan-approval gate in the wiring matrix still works for those interactive turns.
+Codex rejects `--remote X` or `--remote=X` from either source, because managed panes run embedded with `--no-daemon`. Remove `--remote` to launch. DeepSeek rejects `--backend` values other than `dsh` (and empty `--backend`) from either source, because RimZ tracks only its native `dsh` backend; remove `--backend` or pass `--backend dsh`. Codex requires 0.163.0 or newer for embedded sessions (`--no-daemon`) and Guardian review on every launch, resume, and fork. RimZ checks the resolved launch binary before opening a pane where possible, otherwise in the exec wrapper. An unreadable version passes without a verdict.
 
-Qwen requires 0.25.1 or newer. Launch refuses an older readable version with `npm install -g @qwen-code/qwen-code@latest`; an unreadable version passes without a verdict. It also refuses disabled hooks, naming the source and fix: `disableAllHooks`, `tools.executionSandbox`, `--safe-mode`, `--bare`, or truthy `QWEN_CODE_SAFE_MODE` or `QWEN_CODE_SIMPLE`. Execution-sandbox policy must be removed by its operator, or Qwen must run outside RimZ. Refresh existing Qwen hooks with `rimz hooks install` to adopt the seconds-based timeout before launching.
+OpenCode requires 2.0.0 or newer and runs with `--standalone` on every launch and resume. Launch, setup and install, and doctor refuse an older readable version with `opencode upgrade --major`. An unreadable version passes without a verdict. From 2.0.13, RimZ-launched sessions start with the native session tab strip off: RimZ sets `tabs.mode = "off"` over whatever `cli.json` or an exported `OPENCODE_CLI_CONFIG_CONTENT` sets and keeps every other setting. Older releases keep their tabs, and OpenCode started by hand keeps its own setting. Fork is unsupported. Model and effort selection uses a checked [session step](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_opencode.md?ref=docs#model-selection), verified on OpenCode 2.2.0. Plan adds no arguments, so select the plan agent interactively with Shift+Tab. The plan-approval gate in the wiring matrix still works for those interactive turns.
+
+Select OpenCode 2.2.5's mini interface with `harness: opencode-mini`, `rimz agents opencode-mini`, `rimz subagents opencode-mini`, or `--harness opencode-mini` paired with `--model` or `--tier` on a fresh launch (or alone on resume; [example](/docs/customization/configuration#profiles)). It stays kind `opencode`, shares `agents/opencode.md`, and survives restart and resume. RimZ launches `opencode mini --standalone [args…] [--prompt <text>]` and resumes `opencode mini --session <id> --standalone [args…]`. A model-selected fresh launch uses the resume shape with a newly created session and keeps its prompt. Mini's Yolo mode replaces the native `--auto` argument with once-only permission replies from the installed RimZ plugin. Exact raw `--auto`, `--yolo`, and `--dangerously-skip-permissions` tokens get the same conversion. Full-TUI launches keep their native flags.
+
+Qwen requires 0.25.1 or newer. Launch refuses an older readable version with `npm install -g @qwen-code/qwen-code@latest`. An unreadable version passes without a verdict. Launch also refuses disabled hooks, naming the source and fix: `disableAllHooks`, `tools.executionSandbox`, `--safe-mode`, `--bare`, or truthy `QWEN_CODE_SAFE_MODE` or `QWEN_CODE_SIMPLE`. Execution-sandbox policy must be removed by its operator, or Qwen must run outside RimZ. Refresh existing Qwen hooks with `rimz hooks install` to adopt the seconds-based timeout before launching.
 
 ### Provider-session resume
 
-`rimz agents <kind-or-profile> --resume` opens a native picker. `--resume=<id>` first checks exact ids recorded in this room; importing an unrecorded id requires a locator, which reads only the room account's home. See [provider-session resume](/docs/reference/cli/agents#resume-a-provider-session) for conflicts and refusals.
+`rimz agents <kind-or-profile> --resume` opens a native picker. `--resume=<id>` first checks exact ids recorded in this room. Importing an unrecorded id requires a locator, which reads only the room account's home. See [provider-session resume](/docs/reference/cli/agents#resume-a-provider-session) for conflicts and refusals.
 
 | Agent | Bare `--resume` picker | Resume by id (adopt unrecorded) |
 | --- | --- | --- |
 | Claude Code | `claude --resume` | Yes |
-| Codex | Partial: `codex resume --no-daemon`; card binds at the first prompt | Yes, active and archived sessions |
+| Codex | Partial: `codex resume --no-daemon -c tui.question_esc_back=false`, and the card binds at the first prompt | Yes, active and archived sessions |
 | Pi | `pi --resume` | Unsupported |
 | OpenCode | Unsupported | Unsupported |
 | Antigravity | Unsupported | Unsupported |
 | Copilot | `copilot --resume` | Unsupported |
 | Droid | `droid --resume` | Unsupported |
-| Cursor | Unsupported | Unsupported |
 | Amp | Unsupported | Unsupported |
-| Kiro | Partial: `kiro-cli chat --v3 --resume-picker`; card binds at the first prompt | Unsupported |
+| Kiro | Partial: `kiro-cli chat --v3 --resume-picker`, and the card binds at the first prompt | Unsupported |
 | Qwen | `qwen --resume` | Unsupported |
+| Qoder | `qodercli --resume` | Unsupported |
 | Kimi | `kimi --session` | Unsupported |
 | Grok | Unsupported (bare native resume selects the newest session) | Unsupported |
+| Hermes | Unsupported | Unsupported |
+| OMP | `omp --resume` | Unsupported |
+| Muse | Partial: `muse resume`, and the card binds at the first prompt | Unsupported |
+| MiniMax Code | `mcode --session` | Unsupported |
+| DeepSeek | Unsupported | Yes |
 | Process plugin | Unsupported | Unsupported |
 
 ### Permission modes
 
-A permission mode comes from the `mode` profile field, the `--ask` and `--yolo` flags, or a `<kind>-<mode>` cell such as `claude-plan`. RimZ appends the arguments below. `none` means the mode adds no arguments, so the agent keeps its own default; for Auto and Yolo, the `<kind>-auto` and `<kind>-yolo` cells do not exist ([permission-mode cells](/docs/reference/cli/agents#permission-mode-cells)).
+A permission mode comes from the `mode` profile field, the `--ask`, `--auto-approve`, and `--yolo` flags, or a `<kind>-<mode>` cell such as `claude-plan`. With no mode set, Claude Code, Codex, OpenCode, and Pi default to Auto, mapped to the provider's available mode. OpenCode maps Ask, Auto, Auto-approve, and Plan to Auto (its own permission rules), Pi maps every mode to Yolo (it has no permission system), and DeepSeek maps Auto and Auto-approve to Ask (its `auto` preset is reserved and refused). Other kinds have no default. `auto-approve` launches with Auto's arguments on every provider and stays stamped as `auto-approve` only on adapters that declare eligibility (Claude Code today); every other adapter maps `auto-approve` to Auto's resolution and warns on stderr (staying manual where prompts exist, or launching in Yolo on Pi where no permission prompts exist). On an eligible `auto-approve` agent, RimZ keeps the hook neutral so the prompt stays on screen and approves only native permission prompts the provider raised in granted Auto mode (`permission_mode = "auto"`): if Claude falls back to Manual (`default`) or omits `permission_mode`, every prompt stays manual. Once an eligible Auto-mode permission prompt opened while the room host was observing stays open for a fixed 5 minutes with the pane unfocused, no unplaced viewers attached, no pane input at or after the prompt opened, no active typing hold from earlier input, and no fresh client focus on the agent's pane since the prompt opened, RimZ presses once-allow at most once through the shared pane-answer path, recording an `auto_approve` assist and, when confirmed, a RimZ-origin transcript answer. A prompt the user had in front of them is never pressed. Claude auto-denies an unanswered safety-check prompt 2 minutes after it opens, before the delay ends, while a `permissions.ask` rule prompt has no countdown and is confirmed at 5 minutes. Questions, plan approvals, and raised asks always stay manual. Whenever a requested mode (explicit or a supervised run's Auto default, not a bare kind's own default) settles to a different mode, launch warns on stderr and names the mode it starts in. RimZ appends the arguments or sets the environment pair below. `none` means no arguments or env variable, and a mode name before a cell is the mapped mode RimZ records. Empty Auto or Yolo vectors with no env transport have no corresponding cell except for OpenCode's and Pi's mapped modes ([permission-mode cells](/docs/reference/cli/agents#permission-mode-cells)). Repository `.rimz/config.toml` refuses `auto-approve` in profiles, subagent profiles, team roles, team layouts, and project loop tasks.
 
-| Agent | Ask | Auto | Plan | Yolo |
-| --- | --- | --- | --- | --- |
-| Claude Code | `--permission-mode default` | `--permission-mode auto` | `--permission-mode plan` | `--dangerously-skip-permissions` |
-| Codex | none | `--ask-for-approval never --sandbox workspace-write` | none | `--dangerously-bypass-approvals-and-sandbox` |
-| Pi | none | none | none | none |
-| OpenCode | none | none | none | `--auto` |
-| Antigravity | none | `--mode accept-edits` | `--mode plan` | `--dangerously-skip-permissions --mode accept-edits` |
-| Copilot | `--mode interactive` | `--autopilot` | `--plan` | `--allow-all` |
-| Droid | none | `--auto medium` | `--use-spec` | none |
-| Cursor | none | `--auto-review` | `--mode=plan` | `--force --sandbox disabled` |
-| Amp | none | none | none | none |
-| Kiro | none | none | none | `--trust-all-tools` |
-| Qwen | `--approval-mode default` | `--approval-mode auto-edit` | `--approval-mode plan` | `--approval-mode yolo` |
-| Kimi | none | `--auto` | `--plan` | `--yolo` |
-| Grok | `--permission-mode default` | `--permission-mode auto` | none | `--yolo` |
-| Process plugin | declared by bundle | declared by bundle | declared by bundle | declared by bundle |
+The recorded mode is what RimZ requested, not what the provider granted. Claude Code can start in Manual when Auto is unavailable; delayed `auto-approve` checks the granted `permission_mode` on each `PermissionRequest` so a Manual fallback stays manual. Raw permission flags in profile `args` or provider passthrough make the recorded mode unknown: defaults yield to those flags, while an explicitly requested mode still renders its arguments. Restart, resume, and rebirth settle an unknown mode again, including the kind default unless raw flags still make it unknown. RimZ does not read provider configuration to choose or infer a permission mode.
 
-Claude additionally receives routine-command permissions by default through one merged `--settings`, independent of permission mode. Each prefix below gets one `Bash(<prefix> *)` rule, matching the bare command and its arguments:
+| Agent | Ask | Auto | Auto-approve | Plan | Yolo |
+| --- | --- | --- | --- | --- | --- |
+| Claude Code | `--permission-mode default` | `--permission-mode auto` | `--permission-mode auto` | `--permission-mode plan` | `--dangerously-skip-permissions` |
+| Codex | `--ask-for-approval on-request -c approvals_reviewer="user"` | `--ask-for-approval on-request -c approvals_reviewer="auto_review"` | auto: `--ask-for-approval on-request -c approvals_reviewer="auto_review"` | none | `--dangerously-bypass-approvals-and-sandbox` |
+| Pi | yolo: none | yolo: none | yolo: none | yolo: none | none |
+| OpenCode | auto: none | none | auto: none | auto: none | `--auto` |
+| Antigravity | `--settings {"agentMode":""}` | `--mode auto` | auto: `--mode auto` | `--mode plan` | `--dangerously-skip-permissions` |
+| Copilot | `--mode interactive` | `--autopilot` | auto: `--autopilot` | `--plan` | `--allow-all` |
+| Droid | none | `--auto medium` | auto: `--auto medium` | `--use-spec` | none |
+| Amp | none | none | auto: none | none | none |
+| Kiro | none | none | auto: none | none | `--trust-all-tools` |
+| Qwen | `--approval-mode default` | `--approval-mode auto-edit` | auto: `--approval-mode auto-edit` | `--approval-mode plan` | `--approval-mode yolo` |
+| Qoder | `--permission-mode default` | `--permission-mode auto` | auto: `--permission-mode auto` | `--permission-mode plan` | `--dangerously-skip-permissions` |
+| Kimi | none | `--auto` | auto: `--auto` | `--plan` | `--yolo` |
+| Grok | `--permission-mode default` | `--permission-mode auto` | auto: `--permission-mode auto` | `--permission-mode plan` | `--yolo` |
+| Hermes | none | none | auto: none | none | `--yolo` |
+| OMP | `--approval-mode always-ask` | `--approval-mode write` | auto: `--approval-mode write` | `--approval-mode always-ask` | `--approval-mode yolo` |
+| Muse | `--permission-profile :ask-me` | `--permission-profile :auto-review` | auto: `--permission-profile :auto-review` | `--permission-profile :read-only` | `--yolo` |
+| MiniMax Code | none | none | auto: none | none | none |
+| DeepSeek | `DSH_PERMISSION_MODE=workspace-write` | ask: `DSH_PERMISSION_MODE=workspace-write` | ask: `DSH_PERMISSION_MODE=workspace-write` | `DSH_PERMISSION_MODE=read-only` | `DSH_PERMISSION_MODE=danger-full-access` |
+| Process plugin | declared by bundle | declared by bundle | auto: declared by bundle | declared by bundle | declared by bundle |
+
+Antigravity Ask pins agy's Default mode, which asks before a write or a command: with no mode argument agy 1.5.7 and later start in Auto. RimZ merges the pin into the launch's one `--settings` document, over any `agentMode` a `--settings` in the profile's `args` sets. Auto lets agy's reviewer model clear a command to run outside agy's terminal sandbox without asking, also at sandbox isolation, which adds no RimZ view, so there nothing bounds a command the reviewer cleared. Under scoped isolation RimZ's view still confines it. Where agy offers no Auto mode, `--mode auto` falls back to agy's Default. A saved `toolPermission: strict` in agy's settings outranks Auto and still asks before edits.
+
+OMP Plan uses the same conservative approval flags as Ask, not native plan mode. OMP's `--plan` selects a model role. Launching OMP without a permission mode keeps its native yolo default.
+
+DeepSeek selects permissions through `DSH_PERMISSION_MODE` (`read-only` for Plan, `workspace-write` for Ask, `danger-full-access` for Yolo) rather than CLI flags. DeepSeek has no automatic-approval mode under RimZ (`dsh` reserves and refuses `auto`), so requesting Auto (including `deepseek-auto`, `mode: auto`, or a supervised run's default Auto) warns on stderr, records Ask, and sets `DSH_PERMISSION_MODE=workspace-write`. With no mode requested, RimZ sets nothing so `dsh-tui` keeps its remembered `~/.dsh-tui/permission.json` preset and leaves your own exported, trusted `[[agents]]` `env`, or home definition `env` `DSH_PERMISSION_MODE` alone (recording the mode as unknown), without inheriting a mode an outer RimZ launch set. A requested mode overrides any inherited export, trusted `[[agents]]` `env`, or home definition `env` `DSH_PERMISSION_MODE`. `dsh` honors `DSH_PERMISSION_MODE` on fresh interactive launches and keeps a resumed session's recorded preset; RimZ still replays the recorded mode on restart, resume, rebirth, and molt.
+
+On host and scoped isolation, Codex keeps your sandbox and network choices. For every mode, RimZ adds only write access to the room's state, runtime, and shared runtime roots where the selected permissions support it:
+
+- With legacy `workspace-write` or no explicit selection, it appends the roots to `sandbox_workspace_write.writable_roots` and keeps the array from the last argument override or the config layers.
+- With `default_permissions = ":workspace"`, it passes `--add-dir` for each root.
+- With a user-defined permission profile, it adds the roots through `permissions.<name>.workspace_roots` and leaves the profile's own rules in force.
+- Read-only, full access, other built-in profiles, and profile names that are not bare TOML keys (letters, digits, `_`, `-`) receive no grant.
+
+An explicit sandbox or session config selector takes precedence over `--profile`. Otherwise RimZ reads trusted project `.codex/config.toml` layers over `$CODEX_HOME/<name>.config.toml` over base config. It does not read system config layers or managed requirements. A profile that needs full access can pass `--sandbox danger-full-access` in its args.
+
+Under `agents.isolation = "sandbox"`, Codex receives `--sandbox workspace-write` only when the selection above finds no sandbox mode in its arguments or config. Any selected mode, including full access, a permission profile, or Yolo, stays as selected, and the room-root grant follows the resulting selection. Claude's merged settings add `sandbox.enabled: true`. Antigravity receives `--sandbox`; its Yolo `--dangerously-skip-permissions` overrides that sandbox, so a Yolo launch keeps the flag and warns that sandbox isolation is not in effect. Every other provider warns and launches without a sandbox flag ([security guide](/docs/help/security#provider-sandbox-isolation)).
+
+Codex Ask uses the human reviewer, and Auto uses Guardian. Yolo still bypasses both sandbox and approval checks. Codex validates the user's permissions at startup.
+
+Under `agents.isolation = "scoped"`, Codex keeps the same sandbox, network, and approval choices as under host isolation, including room-root grants. Claude's merged settings grant its sandbox room-root writes at either level and exclude the routine prefixes below when they are enabled. Scoped isolation also permits nesting. Muse alone receives `--disable-sandbox` under scoped isolation ([sandbox internals](https://github.com/rimio-ai/rimz/blob/main/docs/internals/sandbox.md?ref=docs#provider-command-sandboxes)).
+
+#### Routine RimZ commands
+
+Claude, Codex, Antigravity, and Grok also receive routine-command permissions by default, independent of permission mode. Claude gets one `Bash(<prefix> *)` rule per prefix through a merged `--settings`, matching the bare command and its arguments. Antigravity gets one `command(<prefix>)` rule per prefix through its merged `--settings`, matching the prefix word by word with any trailing arguments (removing the permission prompt and letting a call that bypasses agy's terminal sandbox run outside it without asking, without excluding default calls from the sandbox). Grok gets one `--allow Bash(<prefix>:*)` argument per prefix, matching both the bare verb and trailing arguments on word boundaries (without peeling leading `VAR=val`, `env`, `cd ... &&`, pipes to non-matching commands, or absolute binary paths). Codex gets one `prefix_rule` per prefix in the installed `$CODEX_HOME/rules/rimz.rules`:
 
 - `rimz message`, `rimz agents`, `rimz subagents`, `rimz teams`
-- `rimz asks`, `rimz answer`, `rimz wait --in`
+- `rimz asks`, `rimz answer`, `rimz submit`, `rimz shell`, `rimz watch`
 - `rimz pane list`, `rimz pane capture`, `rimz loop show`, `rimz loop logs`
-- `rimz lsp def`, `rimz lsp refs`, `rimz lsp hover`, `rimz lsp impl`, `rimz lsp callers`, `rimz lsp callees`, `rimz lsp symbols`, `rimz lsp find`, `rimz lsp check`, `rimz lsp list`, `rimz lsp status`
+- `rimz workflow run`, `rimz workflow list`, `rimz workflow catalog`, `rimz workflow show`, `rimz workflow wait`, `rimz workflow cancel`, `rimz workflow resume`, `rimz workflow validate`, `rimz workflow types`, `rimz workflow try`
+- `rimz packs list`, `rimz packs show`, `rimz packs diff`
+- `rimz lsp def`, `rimz lsp refs`, `rimz lsp hover`, `rimz lsp impl`, `rimz lsp callers`, `rimz lsp callees`, `rimz lsp symbols`, `rimz lsp find`, `rimz lsp show`, `rimz lsp check`, `rimz lsp list`, `rimz lsp status`
+- `rimz notes add`, `rimz notes list`
 
-There is no blanket RimZ grant. `pane send`, `wait --run`, `loop add`, `events emit`, and `lsp shim`, `attach`, or `stop` are not added. The settings also union the agent-visible scratch/shared directories into `permissions.additionalDirectories` and add an `autoMode.environment` entry retaining `$defaults`; profile entries remain. Opt out with machine-only [`[agents] allow-routine-rimz = false`](/docs/customization/configuration#routine-rimz-commands). These are Claude permission settings, not permission hooks; Claude's managed policy and explicit ask/deny rules still apply. The `rimz agents` and `rimz subagents` rules also allow launches with `--yolo` or a passthrough bypass flag. The `rimz teams` rule covers the whole scene: launching, stopping, and restarting cohorts, resuming one with `--yolo`, and `rimz teams install`, which writes team and agent definitions from the RimZ repository into `~/.rimz/` and replaces existing ones with `--force`. `rimz answer` allows answering another agent's prompt ([security](/docs/help/security#what-can-run-a-command)).
+There is no blanket RimZ grant. `pane send`, `loop add`, `events emit`, pack mutations, the bare `rimz packs` spelling, and `lsp shim`, `attach`, or `stop` are not added. The `rimz agents` and `rimz subagents` rules also allow launches with `--yolo` or a passthrough bypass flag. The `rimz teams` rule covers the whole scene: launching, stopping, and restarting cohorts, and resuming one with `--yolo`. The `rimz workflow` rules cover every public verb (`run`, `list`, `catalog`, `show`, `wait`, `cancel`, `resume`, `validate`, `types`, and `try`): any agent may start, resume, and cancel runs of the workflows in a trusted repository's `.rimz/workflows/`, `~/.rimz/workflows/`, or an installed pack without asking, and a run it starts executes outside the agent's sandbox. A workflow directory anywhere else refuses an agent's start, and an edit to `.rimz/workflows/` makes project trust `stale` so the modified copy stays held until re-granted ([workflow](/docs/reference/cli/workflow#run-a-workflow)). They cannot edit home or pack definitions, and the hidden `rimz workflow advance` and `rimz workflow host` verbs, which advance a run and host its command, are not granted. `rimz answer` allows answering another agent's prompt ([security](/docs/help/security#what-can-run-a-command)). Opt out with machine-only [`[agents] allow-routine-rimz = false`](/docs/customization/configuration#routine-rimz-commands).
 
-Claude's same `--settings` adds exact `Skill(<name>)` rules for every profile-listed skill, independent of that switch, and for installed `rimz-*` skills when the switch is on. Names are directory names, not frontmatter names, from the provider skill root or RimZ library; names containing `*` receive no rule. Profile rules stay first, and additions are deduplicated.
+The same switch approves the tools of [RimZ's MCP server](/docs/reference/cli/mcp#launch-registration), each of which but `guide` (which the server answers itself) and `schedule` does the job of a command on this list (`schedule` does the job of `loop add`, which is not on it, so an agent served it books a launch with no prompt): Claude's `--settings` gains `mcp__rimz__*` in `permissions.allow`, Codex's server entry carries `default_tools_approval_mode="approve"` (`"prompt"` with the switch off), Antigravity's `--settings` gains `mcp(rimz_tools/*)` in `permissions.allow` whenever the launch serves RimZ's MCP server (`rimz hooks install antigravity` saves no permission rule and strips any leftover saved `mcp(rimz_tools/*)` rule from `settings.json`), OpenCode's inline config gains one `{"action":"rimz_<tool>","resource":"*","effect":"allow"}` per served tool in `permissions`, and Grok receives `--allow MCPTool(rimz__*)`.
 
-Markdown definitions can also supply [`allowed-tools`](/docs/reference/definitions#tools-to-provider-arguments) permission rules. Claude merges them into the same `permissions.allow`, in both isolations and independently of the routine switch. Other kinds warn in `agents validate` and at launch and do not apply the list. Claude auto mode drops some broad rules; the definition reference describes that limit.
+Claude's settings also union the agent-visible scratch and shared directories into `permissions.additionalDirectories` and add an `autoMode.environment` entry that keeps `$defaults`. Profile entries remain. These are Claude permission settings, not permission hooks, so Claude's managed policy and explicit ask and deny rules still apply. Independently of the routine switch, Claude also gets the home-wide note store that [`rimz notes`](/docs/reference/cli/notes) writes, by its canonical path, once the store exists. This grant also lets the agent edit any saved note without a prompt. Antigravity launches likewise receive `write_file(<resolved path>)` rules in `permissions.allow` of their one `--settings` for the three room roots, the active team notes run, and the home-wide note store once it exists, beside the login's saved `permissions.allow` rules whenever the saved file can be read. A launch at a Git checkout's root also receives one `read_file(<resolved path>)` rule for that checkout's common Git directory, which lets commands in agy's sandbox run Git reads in a linked worktree, a submodule, or a checkout with a separate Git directory, and shows them that directory's `config`, refs, objects, and other worktrees' admin directories. RimZ adds no `write_file` rule for it. Every real Antigravity launch also receives `read_file` rules (never `write_file`) for each distinct canonical parent folder and any distinct lexical symlink-hop parent folder (written without canonicalizing) of the skills resolved from `~/.gemini/config/skills` and the RimZ skill chain, so scripts and shared sibling folders such as `_shared` under symlinked skill targets and installed packs run inside agy's terminal sandbox; project skills, agy's other native skill roots, any candidate whose written or canonical form is or contains login `$HOME`, `$HOME/.agents`, the login-env or process RimZ home, or the agents home, and any candidate whose written or canonical form is, contains, or lies inside either RimZ home's `accounts/` tree or the Antigravity credential home (the active login's credential home and default `~/.gemini/antigravity-cli`) receive no rule, and a skill-enumeration failure skips these rules instead of refusing launch. Claude further gets the canonical team archive directory from the nearest working `.rimz/team` link between its cwd and checkout root (or any ancestor outside Git), including subagents launched from checkout subdirectories. A team-tagged launch gets it only when the manifest names that team, and an untagged child accepts any working run. A mismatched nearest run grants nothing, and RimZ does not fall back to the root's run.
+- Neither run grant covers a room's whole notes archive or a foreign folder.
 
-Codex receives no RimZ permission rules. Users may add their own `~/.codex/rules/rimz.rules` (or `$CODEX_HOME/rules/rimz.rules`) using, for example, `prefix_rule(pattern = ["rimz", "agents"], decision = "allow")`. The [upstream rule contract](https://github.com/rimio-ai/rimz/blob/main/docs/externals/agent-adapter/codex-reference.md?ref=docs#execution-policy-rules) covers matching and precedence; RimZ does not create or modify that file.
+Claude's same `--settings` adds exact `Skill(<name>)` rules for every profile-listed skill, independent of the routine switch, and for installed `rimz-*` skills when the switch is on. Names are directory names, not frontmatter names. Names containing `*` receive no rule. Routine names come from the provider, library, and pack chain with owned links skipped. Profile-listed names receive rules independently of discovery and stay first, and additions are deduplicated.
 
-Under `agents.isolation = "sandbox"` a Codex launch replaces any `--sandbox` choice with `--sandbox danger-full-access`, because the RimZ view is its sandbox; approval flags stay as listed, though an `on-request` policy then prompts only for commands Codex judges dangerous ([sandbox internals](https://github.com/rimio-ai/rimz/blob/main/docs/internals/sandbox.md?ref=docs#provider-command-sandboxes)).
+Markdown definitions can also supply [`allowed-tools`](/docs/reference/definitions#tools-to-provider-arguments) permission rules. Claude merges them into the same `permissions.allow`, in all isolation levels and independently of the routine switch. Antigravity merges their [translation](/docs/reference/definitions#tools-to-provider-arguments) into `permissions.allow` of its one `--settings` and warns for each rule it cannot translate. Grok appends each accepted rule as `--allow <rule>` and warns for each rule it leaves out (`Skill(...)` and other unsupported specifiers or lowercase tool names). Other kinds warn in `agents validate` and at launch and do not apply the list. Claude auto mode drops some broad rules, and the definition reference describes that limit.
 
-Grok Plan adds no arguments because Grok's `/plan` is an interactive command, and a session launched with `--permission-mode plan` does not start in plan mode.
+Codex's managed `rules/rimz.rules` carries a first-line marker, and `rimz hooks install` rewrites it. Existing installs get a rules-file preview at the next `rimz start` consent. Matching commands run unsandboxed, without Guardian or a permission hook. The rules have these limits:
+
+- Shell redirects, `$?` expansions, and `VAR=` prefixes do not match the inner prefix. Pipes and `;` or `&&` chains stay sandboxed unless every segment has an explicit allow rule. Run routine commands bare to use their rule.
+- Explicit prompt or forbidden rules and managed policy still apply ([upstream rule contract](https://github.com/rimio-ai/rimz/blob/main/docs/externals/agent-adapter/codex-reference.md?ref=docs#execution-policy-rules)).
+- The `rules` directory is shared across named accounts, including standalone accounts and Codex's own `default.rules` amendments.
+
+Set `allow-routine-rimz = false` to remove the managed file at the next hook install or start consent. An unmarked user file is left alone, even during an explicit install, and your own rules still apply. With the switch off, commands outside the three granted room roots need escalation, including `rimz packs install crew`, `rimz shell`, and `rimz watch`. A sandboxed shell or watch arm or cancel can refuse before any write when it cannot see the calling agent's live session, or on the home-wide loops lock when the RimZ home is read-only. Either refusal leaves the instance row unchanged. `shell list` and `watch list` also refuse an unresolved caller instead of showing the whole room, and refuse a read-only home when they probe a watcher's lock. These refusals give the [shell sandbox remedy](/docs/reference/cli/shell#inside-a-providers-command-sandbox). `workflow run`, `resume`, and `cancel` likewise [refuse before any write](/docs/reference/cli/workflow#run-a-workflow) when they cannot open the home-wide start lock their background engine needs, and a read-only home gives the same remedy for `rimz workflow`.
 
 ### Model and effort
 
-`--model` and `--effort` on `rimz agents`, and the `model` and `effort` profile fields, render as below. RimZ passes the value through without checking it, so effort levels are whatever the agent's CLI accepts.
+`--model` and `--effort` on `rimz agents`, and the `model` and `effort` profile fields, render as below. OpenCode [picks a model and checks its effort variant](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_opencode.md?ref=docs#model-selection) against the configured catalog before launching, and a missing model warns and launches without effort. Other model values pass through to the agent. Effort handling splits into three groups across built-in agents: checked at launch, passed through to the CLI, or unsupported.
 
 | Agent | Model | Effort |
 | --- | --- | --- |
 | Claude Code | `--model <model>` | `--effort <level>` |
-| Codex | `--model <model>` | `-c model_reasoning_effort=<level>` |
+| Codex | `--model <model>` | `-c model_reasoning_effort=<level>`; unpinned alias resolution reads per-model effort lists from the account catalog to pick a supporting release |
 | Pi | `--model <model>` | `--thinking <level>` |
-| OpenCode | refused | refused |
-| Antigravity | `--model <model>` | `--effort <level>` |
+| OpenCode | session step, checked | session-step variant, checked against the chosen model |
+| Antigravity | `--model <model>`, a short name such as `hydrogen` as its Gemini ID | `--effort <level>`, and levels other than `low`, `medium`, `high`, and `xhigh` are refused, except that `max` launches at the model's highest level with a warning; an Orchestrator ID (`gemini-pro-orchestrator` and its `-neon` and `-argon` variants) launches without effort, with a warning when one was set |
 | Copilot | `--model <model>` | `--reasoning-effort <level>` |
-| Droid | refused | refused |
-| Cursor | `--model <model>` | refused |
-| Amp | `--mode <model>` | refused |
+| Droid | refused | skipped with a warning |
+| Amp | `--mode <model>` | skipped with a warning |
 | Kiro | `--model <model>` | `--effort <level>` |
-| Qwen | `--model <model>` | refused |
-| Kimi | `--model <model>` | refused |
+| Qwen | `--model <model>` | skipped with a warning |
+| Qoder | `--model <model>` | `--reasoning-effort <level>` |
+| Kimi | `--model <model>` | skipped with a warning |
 | Grok | `--model <model>` | `--reasoning-effort <level>` |
+| Hermes | `--model <model>` | `--reasoning <level>`, and levels other than `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, and `ultra` are refused |
+| OMP | `--model <model>` | `--thinking <level>` |
+| Muse | `--model <model>` | `--reasoning-effort <level>` |
+| MiniMax Code | `--model <provider/model[#variant]>` | skipped with a warning |
+| DeepSeek | refused | skipped with a warning |
 | Process plugin | declared by bundle | declared by bundle |
 
-Amp has no model flag; its `--mode` selects the agent mode, and the `model` value is passed there. The `--max-turns` cap for supervised runs is in [supervised runs](/docs/reference/cli/agents#supervised-runs--p).
+Effort handling across built-in agents and plugins:
+
+- **Checked at launch.** Hermes refuses levels outside `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, and `ultra`. Antigravity refuses levels outside `low`, `medium`, `high`, and `xhigh`, and lowers `max` with a warning to the model's ceiling (`xhigh` for `neon`, `hydrogen`, and uncataloged `gemini-` IDs; `high` for `carbon`, `argon`, `flash`, and `claude-` IDs). OpenCode validates the requested level against the chosen model's live variants in its launch session step.
+- **Passed through to the CLI.** Claude Code, Codex, Pi, Copilot, Kiro, Qoder, Grok, OMP, Muse, and process plugins declaring `[launch].effort-flag` pass the effort level directly to their CLI without refusing unlisted values. On Codex, resolving an unpinned alias consults the account's model catalog to prefer a family release that supports the requested effort, warning if it falls back to an older release or if no release lists it, and still passes `-c model_reasoning_effort=<level>` through.
+- **None.** Droid, Amp, Qwen, Kimi, MiniMax Code, DeepSeek, Antigravity's Orchestrator IDs (`gemini-pro-orchestrator`, `gemini-pro-orchestrator-neon`, `gemini-pro-orchestrator-argon`), and process plugins without `[launch].effort-flag` take no effort setting and skip any configured effort with a warning.
+
+Amp has no model flag. Its `--mode` selects the agent mode, and RimZ passes the `model` value there. DeepSeek (`dsh-tui` 0.20.2) has no per-launch model or effort flag or env var: `~/.dsh-tui/model.json` and `~/.dsh-tui/effort.json` win over any config patch, follow `HOME` with no override, and `/model` and `/effort` persist globally there. Writing those files would change your hand-started sessions, so RimZ refuses `model` / `--model` and skips `effort` / `--effort` with a warning naming those files. The `--max-turns` cap for supervised runs is in [supervised runs](/docs/reference/cli/agents#supervised-runs--p).
 
 ### Fast mode
 
-The `fast` profile and role field asks the provider for its fast mode (priority serving, at a higher price). Fast is on or off. On renders the switch below; off renders nothing, so the provider's own default stands (a saved Claude `/fast`, a Codex `service_tier` in `config.toml`). The launch record keeps the effective value, so restart, fork, and resume replay it like the recorded model.
+The `fast` profile, harness-base, and role field asks the provider for its fast mode (priority serving, at a higher price). Fast is on, off, or `auto`. On renders the switch below. Off renders the off switch below, so a fast mode the provider saved (a Claude `/fast`, a Codex `service_tier` in `config.toml`) stays off for that launch. `auto`, and a profile chain and harness base that set nothing, render nothing, so the provider's own default stands. `--fast` and `--no-fast` force on and off for one launch. The launch record keeps the effective value, so restart, fork, and resume replay it like the recorded model; a record that predates off replays as `auto`.
 
-| Agent | Switch |
-| --- | --- |
-| Claude Code | `"fastMode": true` inside the launch's one `--settings` |
-| Codex | `-c service_tier=fast -c features.fast_mode=true` |
-| Amp | `--fast` |
-| Cursor | refused: choose a fast model ID with `--model` (for example `claude-opus-5-5-fast`) |
-| Kimi | refused: use `--model kimi-for-coding-highspeed` |
-| Droid | refused: toggle `/fast` inside the session |
-| Every other built-in and process plugin | refused |
+| Agent | On | Off |
+| --- | --- | --- |
+| Claude Code | `"fastMode": true` inside the launch's one `--settings` | `"fastMode": false` inside the same `--settings` |
+| Codex | `-c service_tier=fast -c features.fast_mode=true` | `-c service_tier=default` |
+| Amp | `--fast` | nothing: a thread without `--fast` is standard |
+| Pi | `RIMZ_LAUNCH_FAST=1`, and the RimZ extension requests `service_tier: "priority"` through `openai` / `openai-responses` or `openai-codex` / `openai-codex-responses`, on the models each route lists ([limits](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_pi.md?ref=docs#fast-mode)) | nothing: the extension requests priority only on `RIMZ_LAUNCH_FAST=1` |
+| Kimi | skipped with a warning: use `--model kimi-for-coding-highspeed` | nothing, silently |
+| Droid | skipped with a warning: toggle `/fast` inside the session | skipped with ``warning: `<profile>` fast off cannot be forced on droid; toggle /fast off inside the session`` |
+| Every other built-in and process plugin | skipped with a warning | nothing, silently |
 
-A definition that sets `fast: true` on a kind without a switch fails at load with the fix. Claude merges `fastMode` into the same settings value as RimZ's other settings, since only the last `--settings` takes effect. Codex also turns on its `fast_mode` feature, since a user-level `fast_mode = false` otherwise drops the tier silently; a managed feature pin still wins without an error. Amp fixes fast when a thread is created. Current Amp builds leave RimZ no local token record, so no Amp turn is priced.
+A definition that sets `fast: on` on a kind without a switch loads normally. Each launch warns with the alternative and records fast as `auto`. The same rule applies to role fields, `--fast`, fast cells, and loop tasks. Claude merges `fastMode` into the same settings value as RimZ's other settings, since only the last `--settings` takes effect, and a flip between on and off leaves exactly one switch on the argv. Codex also turns on its `fast_mode` feature, since a user-level `fast_mode = false` otherwise drops the tier silently. A managed feature pin still wins without an error. Amp fixes fast when a thread is created. Current Amp builds leave RimZ no local token record, so no Amp turn is priced.
+
+The fast-mode badge follows the provider's live reading: Claude's statusline `fast_mode`, and between statusline runs the newest request's `usage.speed` in its transcript, Codex's latest `thread_settings_applied` service tier, or Pi's extension envelope `fast` (whether it would request priority for the current model, not the delivered tier). An explicit live off reading clears the badge even after a fast launch. Without a live reading, including Amp and older Pi extensions, RimZ falls back to the launch record, and a launch with fast off cannot rule out the provider's saved default. Droid has no live reading or launch switch.
+
+### Code mode
+
+The `code-mode` profile and harness-base field launches the provider in its own code mode. It is a profile and harness-base setting only: team roles, workflow steps, and launch flags have no override, and it follows the profile chain like `fast`. It is on, off, or `auto`. On renders the switch below, before the profile's raw `args`, and off renders the off switch below. `auto`, and a chain and harness base that set nothing, render nothing, except the `codemode` a Pi tools list names for RimZ's MCP tools (below).
+
+| Agent | On | Off |
+| --- | --- | --- |
+| Claude Code | `REPL` and `Poll` appended to the rendered `--tools`, each once, and `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` in the launch env. A profile with no tools list emits no `--tools` and sets the env variable alone. | `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0` in the launch env, over a value you exported or set in trusted `[[agents]]` `env` or home definition `env` |
+| Pi | `codemode` appended to the mapped `--tools` list, each once; a list that maps to no Pi tool renders `--tools codemode` instead of `--no-tools`. A profile with no tools list renders `--tools +codemode`. `--no-skills` follows the list as it does without code mode. `rimz.ts` also registers Pi's codemode tool in its `only` mode in place of the built-in one, whether or not the launch serves RimZ's MCP server ([launch registration](/docs/reference/cli/mcp#launch-registration)). | `codemode` added to the last exclusion list on the final argv, spelled `--exclude-tools` or `-xt` and including profile `args` and `--` passthrough, or `--exclude-tools codemode` when the argv has none |
+| Codex | `-c features.code_mode_only=true` after the rendered tools settings, with or without a tools list. This is Code Mode Only: shell, `apply_patch`, `update_plan`, and MCP tools move inside Codex's JavaScript `exec` cell, while `exec`, `wait`, and `request_user_input` stay top-level. The model's catalog entry overrides the flag: a model whose entry sets a tool mode runs in it whatever RimZ renders, so a model the catalog runs code-mode-only (`gpt-6.2-sol`) runs that way with code mode off, and one the catalog runs direct (Vertex models) ignores on. RimZ ships no replacement catalog. | `-c features.code_mode=false` and `-c features.code_mode_only=false` at the same position, over either feature saved in `config.toml`; a model the catalog runs code-mode-only still runs that way |
+| OpenCode | `experimental.full_codemode: true` in the composed `OPENCODE_CONFIG_CONTENT`, keeping every other inherited key. This is Full Code Mode: the built-in tools (shell, read, edit, and the rest) move behind OpenCode's `execute` code tool, where basic code mode, on by default, puts only MCP tools there. OpenCode marks Full Code Mode experimental and a work in progress. Each tool call inside `execute` still reports to RimZ under its own name, and a permission it asks reaches the ask path as a direct call's does. An inherited `experimental` that is not an object is ignored with a warning, and an inherited `full_codemode` other than `true` is replaced with a warning. | `experimental.full_codemode: false` in the composed `OPENCODE_CONFIG_CONTENT`, over an inherited value, which is replaced with a warning when it is not `false`, and `codemode: false` on the `mcp.servers.rimz` record when the launch serves RimZ's MCP server, so its tools load as native tools |
+| Every other built-in and process plugin | skipped with a warning | nothing, silently |
+
+On a kind without a switch, each launch warns ``warning: `<profile>` code-mode is unsupported on <agent>; launching without it`` and renders as if code mode were off. Under code mode `auto`, a Pi launch whose tools list RimZ renders names `codemode` in it whenever a RimZ tool it serves loads through codemode, as an unmarked one does ([launch registration](/docs/reference/cli/mcp#launch-registration)). Pi starts a tool the list names, so codemode is on even where Pi's `autoEnableCodemode` setting is `false`: set code mode `off` to keep it off. A Claude launch with code mode on sets `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` and records the pair in `RIMZ_CODE_MODE_ENV`. A later launch, of any kind, that does not set the variable itself removes it only while that record names it and its value is unchanged, so a nested launch from a code-mode agent does not inherit code mode. An OpenCode launch with code mode on or off records `OPENCODE_CONFIG_CONTENT:experimental.full_codemode` in `RIMZ_CODE_MODE_CONFIG` instead, which launches of other kinds pass through, and a later OpenCode launch with code mode `auto`, however many launches of other kinds sit between, takes `full_codemode` out of the `OPENCODE_CONFIG_CONTENT` it inherits only while that record is set and the member is still `true` or `false`. Your own value wins on such a launch: one exported in the environment RimZ starts from, or set in trusted `[[agents]]` `env` or home definition `env`, passes through. A Claude launch with code mode off sets the variable to `0` over any of them, an OpenCode launch with code mode off sets the member to `false` over any of them, and each records it the same way. The launch record keeps the code-mode value a conversation started with (on or forced off; omitted for auto or unsupported kinds), so resume, rebirth, restart, fork, and subagent resume replay it over the current profile (including Codex and Pi switch flags, Claude tool-list members, and `--harness` resume overrides). On paths that fall back to bare resume (resume, rebirth, restart, and fork; subagent resume refuses a degraded posture), a recorded value survives bare fallback, including bare Codex and Pi switch flags and repeated resumes. A record without a code-mode value (launched with code mode unset, or written before it was recorded) follows the current profile on each relaunch without writing a value onto its record. Molt starts a fresh conversation, reads code mode from the current profile, and records that value on the new session.
 
 ### Launch-prompt replacement
 
-The profile fields `system-prompt-file` and `append-system-prompt-files` (and the matching `rimz agents` flags) replace the agent's system prompt. RimZ joins the base file and the appended files in order into one prompt, then hands it to the agent.
+The profile fields `system-prompt-file` and `append-system-prompt-files` (and the matching `rimz agents` flags) supply the agent's system prompt. RimZ joins the base file and the appended files in order into one prompt, then hands it to the agent. Claude Code, Codex, Pi, OMP, Qwen, OpenCode, Antigravity, Grok, and process plugins that declare a flag replace their system prompt with it, and MiniMax appends it to its native prompt. Every other agent takes no RimZ prompt, and a launch that carries one for it refuses.
 
 | Agent | Replacement | How the agent receives it |
 | --- | :--: | --- |
 | Claude Code | ✓ | `--system-prompt-file <path>` |
 | Codex | ✓ | `-c model_instructions_file=<path>` |
 | Pi | ✓ | the prompt text in `--system-prompt`, at most 120 KiB |
+| OMP | ✓ | the prompt text in `--system-prompt`, at most 120 KiB |
 | Qwen | ✓ | the composed file's path in `QWEN_SYSTEM_MD` |
-| Droid | ✗ | Droid only appends; pass its flag through profile `args` |
-| OpenCode, Antigravity, Copilot, Cursor, Amp, Kiro, Kimi, Grok | ✗ | no verified replacement flag |
+| OpenCode | ✓ | the composed file as `{file:<path>}` in `OPENCODE_CONFIG_CONTENT` `agents.build.system` |
+| Droid | ✗ | Droid only appends. Pass its flag through profile `args` |
+| MiniMax Code | ✗ | appends instead: the prompt text and then the launch reminders in one `--append-system-prompt`, the prompt at most 120 KiB, so MiniMax's native prompt stays. Its replacing `--system-prompt` and `--system-prompt-file` flags require raw `args` ([mapping](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_minimax.md?ref=docs#launch-and-resume)) |
+| Antigravity | ✓ | on a fresh launch, an agent file in RimZ's agy plugin selected by `--agent`, holding the prompt and the launch reminders; a resume keeps the prompt its conversation started with ([mapping](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_antigravity.md?ref=docs#the-agent-file)) |
+| Grok | ✓ | `--system-prompt-file <path>` |
+| Copilot, Amp, Kiro, Kimi, Qoder, Muse, DeepSeek | ✗ | no verified replacement flag |
+| Hermes | ✗ | its only system-text input, `HERMES_EPHEMERAL_SYSTEM_PROMPT`, discards the user's personality and `agent.system_prompt` |
 | Process plugin | declared by bundle | the composed file's path in `[launch].system-prompt-file-flag` |
 
-Pi's replacement is not complete: Pi still appends its own `APPEND_SYSTEM.md`, context files, skills, and working-directory material after RimZ's text. The full prompt is visible in Pi's process arguments.
+Pi's replacement is not complete: Pi still appends its own `APPEND_SYSTEM.md`, context files, skills (unless the definition's `tools` list [turns them off](/docs/reference/definitions#tools-to-provider-arguments)), and working-directory material after RimZ's text. The full prompt is visible in Pi's process arguments.
 
-### Interrupt key
+OMP likewise keeps its discovered append and context material after replacement, and the full replacement text is visible in process arguments. RimZ's launch reminders append through the extension without displacing `APPEND_SYSTEM.md`.
 
-[`rimz message --interrupt`](/docs/reference/cli/message#when-a-message-lands) types a prompt, then presses the agent's interrupt key to stop the live turn. The message reference describes when Codex replays the prompt as a fresh turn. Only agents with a declared interrupt key support this mode.
+OpenCode's project instructions and RimZ's launch reminder still follow the replaced prompt. The replacement targets its `build` agent only. Other selected agents and managed settings have [limits](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_opencode.md?ref=docs#launch-and-resume).
 
-| Agent | Interrupt key | Unsupported behaviour |
-| --- | :--: | --- |
-| Claude Code | Esc | Supported, without stop confirmation |
-| Codex | Esc | Supported; the Interrupt hook confirms the stop, otherwise RimZ warns |
-| Every other agent and process plugins | none | `--interrupt` refused; use `--steer` or park |
+### Message keys
+
+Every message RimZ delivers presses keys from the receiving agent's verified delivery recipe, or the default Enter and Escape fallback: [`rimz message --steer`](/docs/reference/cli/message#when-a-message-lands) presses send-now after the text, a boundary send presses queue, a typed command such as `/compact` presses command (send-now when [`rimz agents compact --hard`](/docs/reference/cli/agents#compact) steers it into a running turn), and [`rimz message --interrupt`](/docs/reference/cli/message#when-a-message-lands) presses interrupt, waits up to 5 seconds for the agent's row to show the stop, then types the text and presses send-now. An agent at rest gets no interrupt keys.
+
+| Agent | Send now | Queue | Interrupt | Command |
+| --- | --- | --- | --- | --- |
+| Claude Code | Enter, Ctrl+X 1 s later, then Ctrl+S 100 ms later | Enter | Esc | Enter |
+| Codex | Enter | Tab | Esc | Enter |
+| Pi | Enter | Alt+Enter | Esc | Enter |
+| Antigravity | Enter, then Alt+M 1 s later | Enter | Esc | Enter |
+| Grok | Enter, then Enter 1 s later | Enter | Ctrl+C | Enter |
+| DeepSeek | Enter | Tab, Space 100 ms later, Backspace 100 ms later, then Enter 100 ms later | Esc | Enter |
+| Every other agent and process plugins | Enter | Enter | Esc | Enter |
+
+Claude Code, Antigravity, and Grok press Enter before their send-now chord, so a chord that does nothing leaves the text submitted behind the running turn rather than unsent in the composer. A `--steer --force` to an agent RimZ shows with an open prompt presses the chord without that leading Enter, which on Claude Code and Antigravity avoids pressing Enter on the prompt; on Grok the remaining chord is itself the delayed Enter, which an open permission card takes as its focused option (just as a forced steer on Codex or Pi presses Enter). The last row is the unverified default fallback: delivery presses those keys, and they have not been checked against each agent. Antigravity's two keys hold because RimZ launches it with `queuedMessages` set to `"queue"` ([permission modes](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_antigravity.md?ref=docs#permission-rules-sandbox-and-added-dirs)); an agy started by hand with `send-immediately` saved swaps them.
 
 ### Auto-compaction window
 
-The `auto-compact` field on a profile or team role sets the agent's native auto-compaction window, as a token count from 100k through 1M inclusive: `"200k"`, `"200000"`, or `"1m"`. RimZ rejects anything outside that range before launch, so `"200"` fails instead of meaning something different to each CLI. This is separate from [RimZ smart compaction](/docs/customization/configuration#smart-compaction). Which agents accept a trailing instruction when you compact by hand is in [`rimz agents compact`](/docs/reference/cli/agents#compact).
+The `auto-compact` field on a profile, harness base, or team role sets the agent's auto-compaction ceiling, as a token count from 100k through 1M inclusive: `"200k"`, `"200000"`, or `"1m"`. RimZ rejects anything outside that range before launch, so `"200"` fails instead of meaning something different to each CLI. This is separate from [RimZ smart compaction](/docs/customization/configuration#smart-compaction), which uses a seat line for a mid-turn reminder to compact and for compact-first delivery without changing the ceiling. Reminder participation derives from compact-command, context, and compaction coverage, a native turn-start hook, and a hook reply that carries added context. The configuration guide lists skipped kinds, and `rimz doctor` reports detected skips. Which agents accept a trailing instruction when you compact by hand is in [`rimz agents compact`](/docs/reference/cli/agents#compact).
 
 | Agent | Auto-compaction window | How the agent receives it |
 | --- | :--: | --- |
-| Claude Code | ✓ | `--autocompact <tokens>`; needs Claude Code 2.1.221 or later, and Claude caps it at the model's context window |
-| Codex | ✓ | `-c model_auto_compact_token_limit=<tokens>`; Codex clamps it to 90% of the model window |
-| Every other agent and process plugins | ✗ | refused at launch |
+| Claude Code | ✓ | `--autocompact <tokens>`. Needs Claude Code 2.1.221 or later, and Claude caps it at the model's context window |
+| Codex | ✓ | `-c model_auto_compact_token_limit=<tokens>`. Codex clamps it to 90% of the raw model window, not the session's usable window (normally 95% of raw). The compaction-scaled card pairs the effective point with the model's maximum capacity. A raw 272k window gives a 244,800-token point and a 258,400-token usable window. |
+| Antigravity | ✓ | RimZ-enforced (no CLI flag): recorded on the launch record, shown on the compaction-scaled card when under the model window, and enforced mid-turn by steering `/compact <continue>` with a 10-minute cool-down. |
+| Pi | ✓ | RimZ-enforced (no CLI flag): recorded and shown as on Antigravity, and enforced mid-turn by pressing Pi's interrupt key, typing its compact command, and sending the continue once the compaction ends, with the same cool-down. |
+| Grok | ✓ | RimZ-enforced (no CLI flag): recorded and shown as on Antigravity, and enforced mid-turn by pressing Grok's interrupt key (`Ctrl+C`), typing `/compact`, and sending the continue once the compaction ends, with the same cool-down. |
+| DeepSeek | ✗ | skipped with a warning at launch: `dsh-compaction-basic` runs its own built-in auto-compaction (`auto: true`, `thresholdRatio: 0.8`, `headroomTokens: 65536`) with no launch window flag, so RimZ does not layer a second ceiling on top |
+| Every other agent | ✗ | skipped with a warning at launch: RimZ enforces a window only on an agent whose interrupt key and stop it has checked |
 
-Profiles without an explicit or inherited `auto-compact` use the machine [`[harness] auto_compact`](/docs/customization/configuration#native-auto-compaction) default, `272k`, on Claude and Codex. This covers Markdown definitions and trusted project TOML profiles; bare-kind launches are unchanged. `"off"` passes no native window, leaving the provider's own default. The clamps above still apply.
+Profiles without an explicit or inherited `auto-compact` use their harness base's, then the machine [`[harness] auto_compact`](/docs/customization/configuration#auto-compaction-ceiling) default: when unset, `272k` on every native-enforced or RimZ-enforced kind. An explicit token count replaces it; `"off"` applies no machine ceiling. This covers Markdown definitions and trusted project TOML profiles. Bare-kind launches get no injected ceiling. A switch with `--harness` applies the unset default to the final enforced kind, and a switch to a provider with no enforcer silently drops this injected default, while a declared value warns instead. The clamps above still apply.
 
 ## The wiring matrix
 
@@ -330,15 +509,20 @@ The wiring matrix is the mechanism under the six capabilities: nineteen integrat
 | Codex | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ | ◐ | ◐ | ✓ | ✓ | ✓ | ✓ | ✓ | ◐ | ✓ |
 | Pi | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ | ✓ | ◐ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ |
 | OpenCode | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✗ | ✗ | ✓ | ◐ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ |
-| Antigravity | ✓ | ◐ | ✗ | ◐ | ✗ | ✗ | ◐ | ✗ | ✓ | ✗ | ◐ | ◐ | ✓ | ◐ | ✓ | ✓ | ✗ | ◐ | ✗ |
+| Antigravity | ✓ | ◐ | ✗ | ◐ | ✗ | ✓ | ◐ | ✓ | ✓ | ✓ | ◐ | ◐ | ✓ | ✓ | ✓ | ✓ | ◐ | ◐ | ✗ |
 | Copilot | ✓ | ✓ | ✗ | ✓ | ✗ | ◐ | ◐ | ✗ | ✗ | ✗ | ✓ | ◐ | ✓ | ◐ | ✓ | ✓ | ◐ | ✗ | ✗ |
 | Droid | ✓ | ✓ | ◐ | ✓ | ✗ | ◐ | ✗ | ✓ | ✗ | ✗ | ✓ | ◐ | ✓ | ◐ | ◐ | ✓ | ✗ | ✗ | ✗ |
-| Cursor | ✓ | ✗ | ◐ | ◐ | ✗ | ◐ | ◐ | ✗ | ✗ | ✗ | ✓ | ◐ | ✓ | ◐ | ✓ | ✓ | ✗ | ✗ | ✗ |
 | Amp | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ◐ | ◐ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ |
 | Kiro | ✓ | ◐ | ✗ | ◐ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ◐ | ◐ | ✗ | ◐ | ✓ | ✗ | ✗ | ✗ |
 | Qwen | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ◐ | ✓ | ✓ | ◐ | ✗ | ✗ |
+| Qoder | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ |
 | Kimi | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ◐ | ✗ | ✗ | ✗ | ✓ | ◐ | ◐ | ✓ | ✗ | ✓ | ◐ | ✗ | ✗ |
-| Grok | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ◐ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ | ◐ | ◐ | ✓ | ✓ | ✗ | ✗ |
+| Grok | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ◐ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ◐ | ✓ | ✓ | ✓ | ◐ | ✗ |
+| Hermes | ✓ | ◐ | ✗ | ◐ | ✗ | ✗ | ◐ | ✗ | ✗ | ✗ | ◐ | ◐ | ✓ | ✗ | ◐ | ✓ | ✗ | ✗ | ✗ |
+| OMP | ✓ | ✓ | ✗ | ✓ | ✗ | ✓ | ✗ | ✓ | ✗ | ✗ | ✓ | ◐ | ✓ | ◐ | ✓ | ✓ | ◐ | ✓ | ✗ |
+| Muse | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ |
+| MiniMax Code | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ | ✓ | ✗ | ✗ | ✓ | ◐ | ✗ | ✗ | ◐ | ✓ | ✗ | ✓ | ✗ |
+| DeepSeek | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ | ◐ | ✓ | ✓ | ◐ | ✓ | ◐ | ◐ | ✗ |
 
 <sub>✓ wired (the concern reaches a user-complete state) · ◐ partial (the adapter names the gap) · ✗ unsupported (out of reach of the agent's protocol). `rimz coverage --wiring` prints the gap behind every cell.</sub>
 
@@ -364,29 +548,36 @@ The wiring matrix is the mechanism under the six capabilities: nineteen integrat
 | `tools` | Named tool-call counts, live and historical. |
 | `remote` | Driving or spawning a session with no local pane. |
 
-Identical-tool loop detection needs both the tool name and its structured arguments on the hook, because a name-only match would flag legitimate repeated reads. Only Claude Code and Codex send both; every other agent has loop detection off.
+Identical-tool loop detection needs both the tool name and its structured arguments on the hook, because a name-only match would flag legitimate repeated reads. Only Claude Code, Codex, and MiniMax Code send both. Every other agent has loop detection off.
 
 ## The lifecycle hook surface
 
-RimZ folds eleven lifecycle signals into every agent's state. The table names the native event each agent fires for each signal; `rimz coverage --wiring` prints the same grid with marks only (`✓` native, `!` derived, `✗` absent). A ◐ cell is derived: RimZ reconstructs the signal from other evidence.
+RimZ folds eleven lifecycle signals into every agent's state. The table names the native event each agent fires for each signal, and a ◐ cell is derived: RimZ reconstructs the signal from other evidence. `rimz coverage --wiring` prints the same grid with marks only (`✓` native, `!` derived, `✗` absent).
 
 | Agent | `registered` | `turn_started` | `turn_ended` | `tool_used` | `awaiting_input` | `subagent_started` | `subagent_stopped` | `compacting` | `compaction_ended` | `ended` | `lost` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Claude | `SessionStart` | `UserPromptSubmit` | `Stop` | `PostToolUse` | `PermissionRequest` | `SubagentStart` | `SubagentStop` | `PreCompact` | `PostCompact` | `SessionEnd` | ◐ derived |
-| Codex | `SessionStart` | `UserPromptSubmit` | `Stop` / `Interrupt` | `PostToolUse` | `PermissionRequest`; `Stop` + rollout `Plan` | `SubagentStart` | `SubagentStop` | `PreCompact` | `PostCompact` | ◐ derived | ◐ derived |
-| Pi | `session_start` | `before_agent_start` | `agent_settled` (`agent_end` before Pi 0.80.4) | `tool_execution_end` | `tool_call`; `ui_prompt_start` (Pi 0.84.4+) | `subagent_started` | `subagent_stopped` | `session_before_compact` | `session_compact`; `session_compact_failed` | `session_shutdown` | ◐ derived |
-| OpenCode | `session_created` | `chat_message` | `session_idle` | `tool_after` | `permission_ask`; `session_idle` + plan turn | `SubagentStart` | `SubagentStop` | `session_compacting` | `session_compacted` | `session_ended` | ◐ derived |
-| Antigravity | ◐ first `PreInvocation` + local discovery | `PreInvocation` | `Stop` | `PostToolUse` | ◐ statusline permission marker + transcript question | ◐ child `PreInvocation` + parent transcript | ◐ child `Stop` + parent transcript | ✗ | ✗ | ◐ derived | ◐ derived |
+| Claude | `SessionStart` | `UserPromptSubmit` | `Stop` / `StopFailure` | `PostToolUse` | `PermissionRequest` | `SubagentStart` | `SubagentStop` | `PreCompact` | `PostCompact` | `SessionEnd` | ◐ derived |
+| Codex | `SessionStart` | `UserPromptSubmit` | `Stop` / `Interrupt` | `PostToolUse` | `PermissionRequest`, or `Stop` + rollout `Plan` | `SubagentStart` | `SubagentStop` | `PreCompact` | `PostCompact` | ◐ derived | ◐ derived |
+| Pi | `session_start` | `before_agent_start` | `agent_settled` (`agent_end` before Pi 0.80.4) | `tool_execution_end` | `tool_call`, or `ui_prompt_start` (Pi 0.84.4+) | `subagent_started` | `subagent_stopped` | `session_before_compact` | `session_compact`, or `session_compact_failed` | `session_shutdown` | ◐ derived |
+| OpenCode | `session_created` | `chat_message` | `session_idle` | `tool_after` | `permission_ask`, or `session_idle` + plan turn | `SubagentStart` | `SubagentStop` | `session_compacting` | `session_compacted` | `session_ended` | ◐ derived |
+| Antigravity | ◐ first `PreInvocation` + local discovery | `PreInvocation` | `Stop` | `PostToolUse` (file-edit tools) | ◐ statusline permission marker + transcript question | ◐ child `PreInvocation` + parent transcript | ◐ child `Stop` + parent transcript | `PreInvocation` (bare `/compact`) | `Stop` (bare `/compact`) | ◐ derived | ◐ derived |
 | Copilot | `sessionStart` | `userPromptSubmitted` | `agentStop` | `postToolUse` | `permissionRequest` | ◐ child `userPromptSubmitted` + parent transcript | ◐ child `agentStop` + parent transcript | `preCompact` | ◐ derived | `sessionEnd` | ◐ derived |
 | Droid | `SessionStart` | `UserPromptSubmit` | `Stop` | `PostToolUse` | `Notification` | ✗ | ✗ | `PreCompact` | ◐ derived | `SessionEnd` | ◐ derived |
-| Cursor | `sessionStart` | `beforeSubmitPrompt` | `stop` | `postToolUse` | ◐ local pending `AskQuestion` or plan proposal | ◐ chat-store child | ◐ child transcript | `preCompact` | ◐ derived | `sessionEnd` | ◐ derived |
 | Amp | `session_start` | `agent_start` | `agent_end` | `tool_result` | `permission_ask` | ✗ | ✗ | ✗ | ✗ | ◐ derived | ◐ derived |
 | Kiro | `SessionStart` | `UserPromptSubmit` | `Stop` | `PostToolUse` | ◐ pending interaction | ✗ | ✗ | ✗ | ✗ | `SessionEnd` | ◐ derived |
 | Qwen | `SessionStart` | `UserPromptSubmit` | `Stop` | `PostToolUse` | `PermissionRequest` | `SubagentStart` | `SubagentStop` | `PreCompact` | `PostCompact` | `SessionEnd` | ◐ derived |
+| Qoder | `SessionStart` | `UserPromptSubmit` | `Stop` | `PostToolUse` | `PermissionRequest` | `SubagentStart` | `SubagentStop` | `PreCompact` | `PostCompact` | `SessionEnd` | ◐ derived |
 | Kimi | `SessionStart` | `UserPromptSubmit` | `Stop` | `PostToolUse` | `PermissionRequest` | ◐ durable `subagent.spawned` records | ◐ durable subagent terminal records | `PreCompact` | `PostCompact` | `SessionEnd` | ◐ derived |
 | Grok | `SessionStart` | `UserPromptSubmit` | `Stop` / `StopFailure` / `StopCancelled` | `PostToolUse` | `Notification` | `SubagentStart` | ◐ child turn report + correlation | `PreCompact` | `PostCompact` | `SessionEnd` | ◐ derived |
+| Hermes | `on_session_start`, or `on_session_reset` | `pre_llm_call` | `on_session_end` | `post_tool_call` | ◐ `on_human_input_request` | `subagent_start` | `subagent_stop` | ✗ | ✗ | ◐ derived | ◐ derived |
+| OMP | `session_start` | `before_agent_start` | `agent_end` without `willContinue` | `tool_execution_end` | `tool_call`, or `tool_approval_requested` | ✗ | ✗ | `session_before_compact` | `session_compact`, or failed `auto_compaction_end` | `session_shutdown` | ◐ derived |
+| Muse | `SessionStart` | `UserPromptSubmit` | `Stop` / `StopFailure` / `Interrupt` (interrupted) | Model `PreToolUse` / `PostToolUse` / `PostToolUseFailure` | `PermissionRequest` | ✗ | ✗ | ✗ | ✗ | `SessionEnd` | ◐ derived |
+| MiniMax Code | `SessionStart` | `UserPromptSubmit` | `Stop` | `PostToolUse` | `PermissionRequest` | ✗ | ✗ | `PreCompact` | `PostCompact` | `SessionEnd` | ◐ derived |
+| DeepSeek | `session_start` | `turn_start` | `turn_end` | `tool_end` | `approval_request` / `user_questions_request` | `subagent_start` | `subagent_end` | `compaction_start` | `compaction_end` | `session_end` | ◐ derived |
 
-`lost` means the agent's multiplexer session died under it. No agent reports that, because its hooks stop firing at the moment of death, so RimZ derives it from the `rimz exec` launch wrapper for every agent. Where `ended` is derived (Codex, Antigravity, Amp), RimZ clears the card on the next snapshot tick after the pane is gone, not at the instant the agent exits.
+`lost` means the agent's multiplexer session died under it. No agent reports that, because its hooks stop firing at the moment of death, so RimZ derives it from the `rimz exec` launch wrapper for every agent.
+
+Where `ended` is derived from pane liveness (Codex, Antigravity, Amp), RimZ clears the card on the next snapshot tick after the pane is gone, not at the instant the agent exits. Hermes's `ended` also comes from the `rimz exec` wrapper, because Hermes fires its session-finalize hook on `/new` as well as at exit.
 
 Codex's `Interrupt` hook ends the turn with an interrupted outcome. RimZ does not install Codex's `SessionEnd` hook, because Codex also fires it when an idle app server unloads while the pane stays open.
 
@@ -403,12 +594,17 @@ Each agent's mapping doc carries its full coverage rationale, install target, re
 | Antigravity | [adapter_antigravity.md](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_antigravity.md?ref=docs) | [antigravity-reference.md](https://github.com/rimio-ai/rimz/blob/main/docs/externals/agent-adapter/antigravity-reference.md?ref=docs) |
 | Copilot | [adapter_copilot.md](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_copilot.md?ref=docs) | [copilot-reference.md](https://github.com/rimio-ai/rimz/blob/main/docs/externals/agent-adapter/copilot-reference.md?ref=docs) |
 | Droid | [adapter_droid.md](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_droid.md?ref=docs) | [droid-reference.md](https://github.com/rimio-ai/rimz/blob/main/docs/externals/agent-adapter/droid-reference.md?ref=docs) |
-| Cursor | [adapter_cursor.md](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_cursor.md?ref=docs) | [cursor-reference.md](https://github.com/rimio-ai/rimz/blob/main/docs/externals/agent-adapter/cursor-reference.md?ref=docs) |
 | Amp | [adapter_amp.md](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_amp.md?ref=docs) | [amp-reference.md](https://github.com/rimio-ai/rimz/blob/main/docs/externals/agent-adapter/amp-reference.md?ref=docs) |
 | Kiro | [adapter_kiro.md](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_kiro.md?ref=docs) | [kiro-reference.md](https://github.com/rimio-ai/rimz/blob/main/docs/externals/agent-adapter/kiro-reference.md?ref=docs) |
 | Qwen | [adapter_qwen.md](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_qwen.md?ref=docs) | [qwen-reference.md](https://github.com/rimio-ai/rimz/blob/main/docs/externals/agent-adapter/qwen-reference.md?ref=docs) |
+| Qoder | [adapter_qoder.md](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_qoder.md?ref=docs) | [qoder-reference.md](https://github.com/rimio-ai/rimz/blob/main/docs/externals/agent-adapter/qoder-reference.md?ref=docs) |
 | Kimi | [adapter_kimi.md](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_kimi.md?ref=docs) | [kimi-reference.md](https://github.com/rimio-ai/rimz/blob/main/docs/externals/agent-adapter/kimi-reference.md?ref=docs) |
 | Grok | [adapter_grok.md](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_grok.md?ref=docs) | [grok-reference.md](https://github.com/rimio-ai/rimz/blob/main/docs/externals/agent-adapter/grok-reference.md?ref=docs) |
+| Hermes | [adapter_hermes.md](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_hermes.md?ref=docs) | [hermes-reference.md](https://github.com/rimio-ai/rimz/blob/main/docs/externals/agent-adapter/hermes-reference.md?ref=docs) |
+| OMP | [adapter_omp.md](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_omp.md?ref=docs) | [omp-reference.md](https://github.com/rimio-ai/rimz/blob/main/docs/externals/agent-adapter/omp-reference.md?ref=docs) |
+| Muse | [adapter_muse.md](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_muse.md?ref=docs) | [muse-reference.md](https://github.com/rimio-ai/rimz/blob/main/docs/externals/agent-adapter/muse-reference.md?ref=docs) |
+| MiniMax Code | [adapter_minimax.md](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_minimax.md?ref=docs) | [minimax-reference.md](https://github.com/rimio-ai/rimz/blob/main/docs/externals/agent-adapter/minimax-reference.md?ref=docs) |
+| DeepSeek | [adapter_deepseek.md](https://github.com/rimio-ai/rimz/blob/main/docs/internals/agents/adapter_deepseek.md?ref=docs) | [deepseek-reference.md](https://github.com/rimio-ai/rimz/blob/main/docs/externals/agent-adapter/deepseek-reference.md?ref=docs) |
 
 ## Agents not yet supported
 
@@ -418,7 +614,7 @@ Two cases stay dark even for built-in agents. Remote sessions with no local pane
 
 ## Third-party plugins
 
-A process plugin connects a third-party agent through a shim that speaks RimZ's canonical event protocol. The path is under active development and not ready for outside use; what a plugin supports is declared by its bundle, not by a RimZ tier. The contract is [agent plugins](/docs/reference/agent-plugins).
+A process plugin connects a third-party agent through a shim that speaks RimZ's canonical event protocol. The path is under active development and not ready for outside use. What a plugin supports is declared by its bundle, not by a RimZ tier. The contract is [agent plugins](/docs/reference/agent-plugins).
 
 ## See also
 

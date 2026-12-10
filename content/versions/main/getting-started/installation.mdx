@@ -71,9 +71,9 @@ Nothing needs configuring for RimZ. Every room applies the options agents need o
 
 ## Install the agent CLIs
 
-RimZ drives the stock agent CLIs and neither bundles nor replaces them. Install the ones you use from their own docs, and RimZ picks them up: `rimz doctor` names the agents it found on this machine and the ones it did not. Built-in adapters cover thirteen agents, Claude Code and Codex first among them; [agent support](/docs/reference/agent-support) is the per-agent list of what a card shows and where the gaps are.
+RimZ drives the stock agent CLIs and neither bundles nor replaces them. Install the ones you use from their own docs, and RimZ picks them up: `rimz doctor` names the agents it found on this machine and the ones it did not. Built-in adapters cover eighteen agents, Claude Code and Codex first among them; [agent support](/docs/reference/agent-support) is the per-agent list of what a card shows and where the gaps are.
 
-Codex needs version 0.156.0 or newer. RimZ passes `--no-daemon` on every launch, resume and fork to keep each session in its pane, and refuses a known older version with an upgrade message.
+Codex needs version 0.163.0 or newer for embedded sessions (`--no-daemon`) and Guardian approval review. RimZ passes `--no-daemon` on every launch, resume and fork to keep each session in its pane, and refuses a known older version with an upgrade message.
 
 ## Verify the install
 
@@ -97,9 +97,9 @@ brew install --cask ghostty
 brew install --cask font-cascadia-code-nf font-jetbrains-maple-mono-nf
 ```
 
-Ghostty and kitty add one thing more. They speak the kitty graphics protocol, which is what draws a [sidebar pet](/docs/customization/pets) as crisp pixels rather than cell art. In a tmux room it also takes tmux 3.6 or newer with `allow-passthrough on`. A Zellij room stays on cell art whatever the terminal, because Zellij does not support the placement mode RimZ's pixel painter uses.
+Ghostty and kitty add one thing more. They speak the kitty graphics protocol, which draws context meters, provider budget bars, provider logos, and [sidebar pets](/docs/customization/pets) as crisp pixels rather than cell art. In a tmux room that takes tmux 3.6 or newer with `allow-passthrough on`. In a Zellij room (0.45 or newer), context meters, budget bars, and provider logos draw as pixels while sidebar pets stay on cell art.
 
-Select the font in your terminal before [set up your machine](/docs/getting-started/setup) runs its probes; if you have already been through setup, `rimz setup` reruns them and picks the icons up. The color-depth and glyph settings are in [theming](/docs/customization/theme#style-preset).
+Select the font in your terminal before [set up your machine](/docs/getting-started/setup) runs its probes; if you have already been through setup, rerun `rimz setup` and pick the color or icons row on its review to run that probe again. The color-depth and glyph settings are in [theming](/docs/customization/theme#style-preset).
 
 ## Other ways to install
 
@@ -141,7 +141,7 @@ Alongside the tagged releases, the `latest-main` prerelease carries a rolling bu
 cargo install --locked rimz
 ```
 
-This builds RimZ from crates.io and works on every supported platform, ARM Linux included. It needs the Rust toolchain (through [rustup](https://rustup.rs)) and a C linker: `build-essential` on Debian and Ubuntu, `xcode-select --install` on macOS. The crate ships RimZ's Zellij plugin as a prebuilt WebAssembly artifact, so there is no extra Rust target to add.
+This builds RimZ from crates.io and works on every supported platform, ARM Linux included. It needs the Rust toolchain (through [rustup](https://rustup.rs)) and a C compiler and linker, plus `make` on Linux, including musl: `build-essential` on Debian and Ubuntu, `build-base` on Alpine, `xcode-select --install` on macOS. The crate ships RimZ's Zellij plugin as a prebuilt WebAssembly artifact, so there is no extra Rust target to add.
 
 ### From source
 
@@ -169,7 +169,7 @@ cargo xtask install
 
 `cargo xtask install` builds the Zellij presence plugin as a WebAssembly artifact, embeds it, builds `rimz`, copies the binary into `~/.cargo/bin`, and prints the installed version and path. [rust-toolchain.toml](https://github.com/rimio-ai/rimz/blob/main/rust-toolchain.toml) pins the channel, components, and the `wasm32-wasip1` target, and `rustup` applies it on the first build, so no target setup is needed by hand.
 
-To share one build with every user on the machine, `cargo xtask install-system` publishes it to `/usr/local/bin/rimz` instead; run it without a `sudo` prefix, since it builds as you and uses sudo only for that last step, and remove that copy with `sudo rm /usr/local/bin/rimz`. The contributor build profiles, the gate stack, and the rest of the task surface are in [the Rust conventions](https://github.com/rimio-ai/rimz/blob/main/docs/contributing/rust-conventions.md?ref=docs).
+To share one build with every user on the machine, `cargo xtask install-system` publishes it to `/usr/local/bin/rimz` instead; run it without a `sudo` prefix, since it builds as you and uses sudo only for that last step, and remove that copy with `sudo rm /usr/local/bin/rimz`. The contributor builds are in [Build, CI, and release](https://github.com/rimio-ai/rimz/blob/main/docs/contributing/build-and-ci.md?ref=docs#contributor-installs), and the gate stack and the rest of the task surface in [Gates and test profiles](https://github.com/rimio-ai/rimz/blob/main/docs/contributing/gates.md?ref=docs).
 
 ### Onto a server you SSH into
 
@@ -206,7 +206,7 @@ rimz-docker web
 
 This opens the current checkout's room and publishes `127.0.0.1:8200:8200`, reachable only from the host. RimZ binds to every interface inside the container so port forwarding works. The authenticated writable daemon stays online, and the entrypoint prints the room URL and the `rimz` password via `rimz web token show rimz`, also available in the container log. If you revoked `rimz` while keeping another token, it lists the remaining token names instead and stays running. Stop the run with Ctrl-C.
 
-Codex keeps per-hook trust behind its own UI, so the image leaves that consent to you: after the first Codex launch, run `/hooks` inside Codex and trust the RimZ hooks. Until then `rimz doctor` reports them as installed but untrusted.
+Codex keeps per-hook trust behind its own UI, so the image leaves that consent to you: run `rimz agents codex` from your own shell and choose **Trust all and continue** in the new pane, or trust through `/hooks` inside Codex. Unattended starts refuse and name the command to ask you to run ([launch checks](/docs/reference/cli/agents#the-account-check-at-launch)). A changed hook needs trust again too. The upgrade to RimZ's frozen Codex hooks needs one final **Trust all** per account; subsequent RimZ updates keep that definition unchanged. Until trusted, `rimz doctor` reports the hooks as installed but untrusted.
 
 For direct Docker control, a browser run without the wrapper uses same-path mounts and an explicit Git identity:
 
@@ -249,7 +249,9 @@ One command updates RimZ whichever way you installed it:
 rimz update
 ```
 
-`update` reads the install path of the binary it is running from and reuses it. A Homebrew install refreshes formula data before upgrading the formula, so stale tap data cannot hide a released build, and a Cargo install reruns `cargo install --locked rimz`. A script or downloaded binary resolves the latest release, verifies the archive against `SHA256SUMS`, requires the extracted binary's `--version` to pass, then atomically replaces the running binary in place. When the binary changes, the new build runs `rimz reload`, so live sidebars, background hook processing, and any refreshing `rimz stats` dashboard move onto it without a pane changing.
+`update` reads the install path of the binary it is running from and reuses it. A Homebrew install refreshes formula data before upgrading the formula, so stale tap data cannot hide a released build, and a Cargo install reruns `cargo install --locked rimz`. A script or downloaded binary resolves the latest release, verifies the archive against `SHA256SUMS`, requires the extracted binary's `--version` to pass, then atomically replaces the running binary in place. When the binary changes, the new build runs `rimz reload`, so live sidebars, background hook processing, and any refreshing `rimz stats` dashboard move onto it without a pane changing. Outdated language-server brokers retire after their servers stop, without interrupting an index or losing agents' leases.
+
+After that succeeds, `update` brings unpinned packs along with the same permission review as `rimz packs update`, even when RimZ was already current; pinned and linked sources stay put. The [maintenance reference](/docs/reference/cli/maintenance#update-rimz) says what holds an update and how to retry.
 
 `--version <TAG>` picks a release instead: an older tag to roll back, or `latest-main` to follow the rolling build. Cargo takes numbered tags only, normalizing a short `v0.4` to `0.4.0`. Homebrew picks its own formula version and refuses the flag, so to hold a machine on one release, install it standalone with the script's `RIMZ_VERSION`. The per-origin table and every refusal message are in the [maintenance reference](/docs/reference/cli/maintenance#update-rimz).
 
@@ -270,7 +272,7 @@ It prints every root, room, hook, and binary it is about to touch and waits for 
 - the per-machine config, themes, and trust grants,
 - every `rimz` binary it can find.
 
-Four things survive on purpose: your agent library (`agents/`, `subagents/`, `teams/`, `traits/`, `skills/`, `profiles/`) and `handoffs/`; the provider account homes under `~/.rimz/accounts/`, whose credentials belong to the provider; project-local `.rimz/` directories; and RimZ-owned worktrees, which can hold unlanded work. A Homebrew install needs `brew uninstall rimz` as well. Partial removals through `--state`, `--config`, and `--keep-binary`, and the root-by-root table of what each one takes, are in the [maintenance reference](/docs/reference/cli/maintenance#uninstall-rimz).
+Four things survive on purpose: your agent library (`agents/`, `subagents/`, `teams/`, `traits/`, `skills/`, `profiles/`), installed `packs/`, `handoffs/`, and the [`notes/`](/docs/reference/cli/notes) store; the provider account homes under `~/.rimz/accounts/`, whose credentials belong to the provider; project-local `.rimz/` directories; and RimZ-owned worktrees, which can hold unlanded work. Owned skill links into the library and packs are removed, not their sources. A Homebrew install needs `brew uninstall rimz` as well. Partial removals through `--state`, `--config`, and `--keep-binary`, and the root-by-root table of what each one takes, are in the [maintenance reference](/docs/reference/cli/maintenance#uninstall-rimz).
 
 ## Troubleshooting
 

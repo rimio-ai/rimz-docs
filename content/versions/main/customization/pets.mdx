@@ -84,7 +84,7 @@ The same sheet draws two ways. RimZ calls them tiers, and which one you get depe
 
 The `pixel` tier sends the sprite through the kitty graphics protocol and draws it at the terminal's own resolution. It needs Ghostty or kitty, and inside a tmux room it also needs tmux 3.6 or newer with `allow-passthrough` set to `on` or `all`. A browser tab counts as a qualifying terminal, because the [RimZ browser page](/docs/agents/web#browser-appearance-and-input) speaks the same protocol.
 
-The `sextant` tier draws the sprite as cell art, splitting each terminal cell into a 2x3 grid of blocks. It asks nothing of the terminal beyond color, so it works under Zellij, over SSH, on a stock ttyd page, and in any terminal that renders the block characters. Zellij rooms are always on this tier: Zellij does not accept the way RimZ places kitty images, whatever the host terminal supports.
+The `sextant` tier draws the sprite as cell art, splitting each terminal cell into a 2x3 grid of blocks. It asks nothing of the terminal beyond color, so it works under Zellij, over SSH, on a stock ttyd page, and in any terminal that renders the block characters. Pets in Zellij rooms always stay on this tier: pixel pets use kitty Unicode placeholders that Zellij rejects, whereas context meters, budget bars, and provider logos use Zellij's cursor-addressed pixel placement when the host terminal supports kitty graphics ([display](/docs/customization/theme#display)).
 
 <p align="center">
   <img src="/docs-assets/main/rimz-pets-sexant.png" alt="rimz list-pets in Alacritty: the same built-in pets rendered as sextant cell art" width="100%"/>
@@ -101,7 +101,7 @@ The `sextant` tier draws the sprite as cell art, splitting each terminal cell in
 
 In a tmux room `auto` requires every attached client to qualify, not just yours: each one has to be a Ghostty or kitty terminal, or a browser tab served by RimZ. Attach a plain terminal to the room and the pet drops to cell art within ten seconds; detach it and the pixels come back.
 
-Two things outside `[theme.pets]` override the tier. `[theme.display] pixel = "off"` is the master kitty-graphics switch: it sends pets and the context meter alike back to cell art, whatever `glyphs` asks for ([display](/docs/customization/theme#display)). `NO_COLOR` in the environment goes further and drops the sprite entirely, leaving the caption standing alone.
+Two things outside `[theme.pets]` override the tier. `[theme.display] pixel = "off"` is the master kitty-graphics switch: it sends pets, the context meter, the budget bars, and the provider logos alike back to cell art, whatever `glyphs` asks for ([display](/docs/customization/theme#display)). `NO_COLOR` in the environment goes further and drops the sprite entirely, leaving the caption standing alone.
 
 ## When the pet looks wrong
 
@@ -111,7 +111,9 @@ Two things outside `[theme.pets]` override the tier. `[theme.display] pixel = "o
 
 **There is no pet at all.** Pets sit at the right edge of the provider dashboard, so a sidebar too narrow to hold both the provider block and the sprite drops the pet first ([what the dashboard draws](https://github.com/rimio-ai/rimz/blob/main/docs/interface/sidebar.md?ref=docs#pets)). `NO_COLOR` also removes it. If the sidebar itself is missing or the colors are wrong, that is a terminal or multiplexer problem: [troubleshooting](/docs/help/troubleshooting#colors-glyphs-or-pets-dont-render) walks it.
 
-**The mouse pointer flickers on macOS.** Some macOS terminals re-check the pointer shape every time an image updates. RimZ sends each sprite once and refreshes a given sprite at most every two seconds to keep that traffic down; `rimz config set theme.pets.glyphs sextant` removes it completely, because cell art sends no images.
+**There is an empty box where the pet should be.** A sidebar in a tab you are not looking at draws an empty box in the pet's place, and a sidebar shows the same box for a moment when you arrive at its tab by switching tabs yourself, until RimZ next reads which tab each terminal shows. A jump from a sidebar card shows the pet at once. Pixel pets draw from a pool of image slots shared by all your rooms, and a sidebar holds one only while it is on screen. A box that stays on screen means every slot is held, usually by rooms still running an older RimZ that keeps its slot for its whole life; restart those rooms. The sidebar retries every two seconds, and the host log warns when it runs short, at most one line a minute with a count of the repeats.
+
+**The mouse pointer flickers on macOS.** Some macOS terminals re-check the pointer shape every time an image updates. To keep that traffic down, RimZ sends each sprite once and sends it again only when it must: when a sidebar arrives at a tab after giving up its image slot, when the pet changes, and when a new terminal, a browser share included, attaches to the room's session; `rimz config set theme.pets.glyphs sextant` removes it completely, because cell art sends no images.
 
 ## What leaves your machine
 

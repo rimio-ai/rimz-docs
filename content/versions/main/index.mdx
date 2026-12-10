@@ -54,18 +54,18 @@ Read that as: ready for personal, daily use today; for production workflows that
 ### Keep it running without you
 
 - `rimz agents -p` is `claude -p` for every agent that can run headless, with exit codes, JSON output, streaming, and the full transcript kept, so agents drop into scripts, CI, and workflows.
-- `rimz loop` schedules supervised runs on a clock (calendar, interval, cron, or a check-guarded watchdog that runs a command and wakes an agent on the result) or on a signal. RimZ emits CI, pull request, agent, and team signals itself, and anything else can emit its own.
-- `rimz wait` lets an agent arm its own timer, command, process, polled check, or file watch and end its turn instead of sleeping.
-- A rate-limit pause resumes the moment the budget window resets, transient API overload retries on a backoff ramp, and smart compaction compacts a filling context before the next message lands, so agents keep working while you are gone.
-- Dollar budgets cap one turn, one agent, one loop task, the room, or a provider account. A turn that crosses a cap is stopped and parked.
+- `rimz loop` runs a command on a clock (interval, cron, or once at a time), on a signal, or when a condition holds: a test suite, a script, or a `rimz agents` launch that starts an agent. RimZ emits CI, pull request, agent, and team signals itself, and anything else can emit its own.
+- `rimz shell` lets an agent run a command outside its turn and wake on its exit, and `rimz watch` lets it wake once a state condition reads true, so it ends its turn instead of sleeping.
+- A rate-limit pause resumes the moment the budget window resets, transient API overload retries on a backoff ramp, and smart compaction reminds a filling turn to compact itself, after which RimZ continues it, so agents keep working while you are gone.
+- Dollar budgets cap one turn, one agent, the room, or a provider account. A turn that crosses a cap is stopped and parked.
 - Notification handlers run your own command the moment a row needs eyes: a push to your phone, or a script that answers the routine prompt for you.
 
 ### Work from anywhere
 
 - Start on your MacBook or a server, close the laptop, and reattach from anywhere over SSH or in a browser tab; the link heals itself every time you reconnect.
 - When an agent stops to ask, the question reaches you in the official Claude and ChatGPT mobile apps exactly as if you were driving the CLI by hand. Your answer lands in the same terminal session, and RimZ is never between you and the official apps.
-- A room runs its Claude or Codex agents under a second provider account with its own login and limits. Sessions, spend, and budget are shared with the provider's own account, so you can move a conversation onto the second account when the first runs out; a standalone account keeps all of it apart.
-- On Linux, sandbox isolation gives each agent pane a bubblewrap mount view: the room's own `/tmp` and a curated skill set. It is a mount view and does not contain the agent.
+- A room runs its Claude, Codex, Pi, Antigravity, or Grok agents under a second provider account with its own login and limits. Sessions, spend, and budget are shared with the provider's own account where the provider supports it, so you can move a conversation onto the second account when the first runs out; a standalone account keeps all of it apart.
+- On Linux, scoped isolation gives each agent pane a bubblewrap mount view: the room's own `/tmp` and a curated skill set. It is a mount view and does not contain the agent.
 {/* sync:what-it-does:end */}
 
 {/* sync:how-it-works:start */}
@@ -111,12 +111,17 @@ Every other agent is **experimental**: wired and tested against its documented s
 | Antigravity | Experimental |   ●   |  ◐   |    ◐    |    ●    |  ◐  |     ◐     |
 | Copilot     | Experimental |   ●   |  ◐   |    ◐    |    ◐    |  ●  |     ◐     |
 | Droid       | Experimental |   ●   |  ◐   |    ◐    |    ✗    |  ●  |     ✗     |
-| Cursor      | Experimental |   ●   |  ◐   |    ◐    |    ◐    |  ◐  |     ◐     |
 | Amp         | Experimental |   ●   |  ✗   |    ✗    |    ◐    |  ◐  |     ✗     |
 | Kiro        | Experimental |   ◐   |  ◐   |    ◐    |    ✗    |  ◐  |     ✗     |
 | Qwen        | Experimental |   ●   |  ◐   |    ◐    |    ◐    |  ●  |     ●     |
+| Qoder       | Experimental |   ●   |  ✗   |    ✗    |    ✗    |  ●  |     ◐     |
 | Kimi        | Experimental |   ●   |  ◐   |    ◐    |    ●    |  ●  |     ◐     |
-| Grok        | Experimental |   ●   |  ◐   |    ●    |    ◐    |  ●  |     ◐     |
+| Grok        | Experimental |   ●   |  ◐   |    ●    |    ●    |  ●  |     ◐     |
+| Hermes      | Experimental |   ●   |  ◐   |    ✗    |    ✗    |  ◐  |     ◐     |
+| OMP         | Experimental |   ◐   |  ◐   |    ◐    |    ◐    |  ◐  |     ✗     |
+| Muse        | Experimental |   ●   |  ✗   |    ✗    |    ✗    |  ◐  |     ✗     |
+| MiniMax Code | Experimental |   ◐   |  ◐   |    ✗    |    ✗    |  ◐  |     ✗     |
+| DeepSeek    | Experimental |   ●   |  ◐   |    ◐    |    ◐    |  ◐  |     ●     |
 
 
 <sub>● full: complete and live · ◐ partial: a working version with a stated limit · ✗ unsupported</sub>

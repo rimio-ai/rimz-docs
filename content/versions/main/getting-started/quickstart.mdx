@@ -31,7 +31,7 @@ rimz remote connect dev-box:~/code/query-engine
 ```sh
 brew install rimio-ai/rimz/rimz     # Homebrew
 cargo install --locked rimz         # Cargo, from crates.io
-rimz update                         # later: update in place, whichever way you installed
+rimz update                         # later: update RimZ and unpinned packs
 ```
 
 On macOS, the install script's default latest-release install uses Homebrew automatically when `brew` is available. Prebuilt binaries, building from source, and uninstalling are in the [installation guide](/docs/getting-started/installation). For a self-contained room with RimZ, both multiplexers, ttyd, and the priority agent CLIs preinstalled, [run the Docker image](/docs/getting-started/installation#run-in-docker).
@@ -81,15 +81,16 @@ rimz agents planner         # your profile: model, effort, system prompt
 rimz agents claude,codex -w feat-a             # two agents, side by side
 rimz agents planner,coder+reviewer -w feat-b   # profiles compose like kinds
 rimz agents 'vim,codex+term' -w feat-c         # editor | agent tiled over a shell
-rimz agents 'claude/codex/term' -w feat-d      # one stack of three rows (a Zellij stack; tmux tiles them)
-rimz agents codex --from-pr 42                 # worktree checked out from a pull request
+rimz agents 'claude/codex/term' -w feat-d      # one stack; focus opens a member
+rimz worktree new --from-pr 42                 # worktree pr-42 checked out from a pull request
+rimz agents codex -w pr-42                     # launch into it
 ```
 
-**Combine models as teams.** A named [team](/docs/harness/teams) in `~/.rimz/teams/<name>.md` gives each role a handle and launches the whole set in its layout, each role in its own context window, cooperating over messages. Pair model strengths across providers: one plans, another writes the code, a third reviews the diff blind. A staged team tracks its progress on `blackboard.md` in the worktree, and `rimz teams flip` hands a stage to the next role. RimZ is built this way; `examples/teams/` ships the `forge` team it uses, plus `mill` for refactors and `spot` for small fixes.
+**Combine models as teams.** A named [team](/docs/harness/teams) gives each role a handle and launches the whole set in its layout, each role in its own context window, cooperating over messages. Pair model strengths across providers: one plans, another writes the code, a third reviews the diff blind. A staged team tracks its progress through `.rimz/team/blackboard.md`, linked into room state that survives worktree removal, and `rimz teams flip` hands a stage to the next role. RimZ is built this way; `examples/teams/` ships the `forge` team it uses, plus `mill` for refactors and `spot` for small fixes.
 
 ```sh
 rimz agents claude:planner,codex:coder -w feat-once   # one-off roles without a saved team
-rimz teams install forge                              # release-matched shipped team
+rimz packs install crew                               # the crew's team definitions
 rimz teams forge -w feat-complex                      # planner, coder, reviewer on one feature
 rimz teams spot -w fix-expiry                         # coder and reviewer on a small fix
 rimz teams show forge#feat-complex                    # roles, status, and where the run stands
@@ -105,11 +106,7 @@ rimz agents attribution --md                          # credit the lane's agents
 # Park at the next turn boundary; address by kind, profile, or team role
 rimz message @claude "add coverage for the expiry edge cases"
 rimz message @planner "draft the implementation plan"
-rimz message @coder --after @planner "planner's done: read plan-notes.md and start"
-
-# Ask and print the reply from the agent's own context
-rimz message @coder --wait "did the migration land? one line"
-rimz message @all --wait --json "status? one line"     # a labeled reply map for the whole channel
+rimz message @coder --after @planner "planner's done: read .rimz/team/plan-notes.md and start"
 
 # Write into the live turn now, or schedule for later
 rimz message --steer @claude "stop: the parser test comes first"
@@ -142,7 +139,7 @@ rimz agents codex "Prepare the release checklist." -p --timeout 30m --output-for
 cat build-error.txt | rimz agents claude -p --stdin 'explain the root cause'
 
 # Fire in the background; it returns now and prints the run's name
-rimz agents claude "Run the migration audit." -p --bg
+rimz agents claude "Run the migration audit." --stay false
 
 # Block on that run later and tail the answer
 rimz agents wait swift-otter --stream
@@ -156,10 +153,10 @@ rimz agents wait otter fox --any
 ```sh
 # From inside an agent's turn
 rimz subagents codex "review this diff for correctness; report concrete findings"
-rimz subagents wait @otter @fox      # collect named children's results
+rimz subagents wait @otter @fox      # see where named children stand
 rimz subagents stop --all            # stop every live child
 
-# Fan one audit across providers, then join all of it
+# Fan one audit across providers; the join prints a row per child at once
 rimz subagents fanout --wait <<'JSON'
 [
   {"profile":"codex","prompt":"review correctness; report concrete findings"},
@@ -168,40 +165,36 @@ rimz subagents fanout --wait <<'JSON'
 JSON
 ```
 
-**Run the fleet on a schedule.** [`rimz loop`](/docs/harness/loops) fires agent turns on a clock: daily at a set time, on an interval, from a cron line, or once after a delay. Add `--check` and the task becomes a watchdog, running the script first and waking the agent only on its result. There is no scheduler daemon: an open room keeps time, and `rimz loop timer install` adds a systemd or launchd timer for the hours when none is open. Switch on [auto-continue and smart compaction](#configuration) and the loop runs hands-off; add `--budget-per-day 20` to bound what hands-off work costs.
+**Run the fleet on a schedule.** [`rimz loop`](/docs/harness/loops) starts an agent, a team, a workflow, or a shell command on a clock: daily at a set time, on an interval, from a cron line, or once after a delay. `--agent`, `--team`, and `--workflow` name what a fire launches, and the arguments after `--` go to that launch as you would type them; a task with no kind flag runs the command after `--`. A launch that fails, or a command that exits nonzero or outruns its `--timeout`, counts a strike. There is no scheduler daemon: an open room keeps time, and `rimz loop timer install` adds a systemd or launchd timer for the hours when none is open. Switch on [auto-continue and smart compaction](#configuration) and the loop runs hands-off; put `--budget 5` on the launch to bound what each run costs.
 
 ```sh
 # 07:00 every weekday: overnight changes, summarized before you sit down
-rimz loop add standup --agent claude --every weekday --at 07:00 \
-    --prompt "Summarize what landed on main since yesterday and flag anything that needs review"
+rimz loop add standup --cron '0 7 * * 1-5' --agent claude -- \
+    "Summarize what landed on main since yesterday and flag anything that needs review"
 
-# Watchdog: run the check first, wake the agent only on failure
-rimz loop add watchdog --check "cargo test" --on fail \
-    --agent codex --prompt "fix the failing test" --every 15m
+# Every 15 minutes: run the tests, and start an agent only when they fail
+rimz loop add watchdog --cron '*/15 * * * *' -- \
+    sh -c 'cargo test || rimz agents codex "Fix the failing test."'
 ```
 
-**Wait without a pane.** [`rimz wait`](/docs/reference/cli/wait) is the alarm an agent sets for itself instead of holding its turn open on `sleep`: it ends the turn, and when the delay elapses, the command finishes, or the file changes, RimZ delivers a message back into the same conversation naming what fired and on what.
+**Wait without a pane.** [`rimz shell`](/docs/reference/cli/shell) and [`rimz watch`](/docs/reference/cli/watch) are the alarms an agent sets for itself instead of holding its turn open on `sleep`: it ends the turn, and when the command exits or the condition reads true, RimZ delivers a message back into the same conversation naming what fired and on what.
 
 ```sh
-rimz wait --in 30m                           # one-shot wait after a delay
-rimz wait --check 'nc -z localhost 3000'     # poll until the service answers
-rimz wait --file build.log --grep 'READY'    # a new matching line in a file
-rimz wait --pid 16776                        # an existing process exits
-rimz wait --run 'gh run watch --exit-status' # a command exits, with its output in the message
+rimz shell -- 'gh run watch --exit-status'                     # a command exits, with its output file in the message
+rimz shell -- 'until nc -z localhost 3000; do sleep 1; done'   # poll until the service answers
+rimz shell -- 'tail -n0 -F build.log | grep -m1 -F READY'      # a new matching line in a file
+rimz watch pr=merged                                           # the checkout's pull request merges
 ```
 
-**Wake on a signal.** A timer guesses when something will happen; a [signal](/docs/harness/loops#signals-the-rooms-event-bus) is the thing itself. RimZ emits `ci.passed` and `ci.failed`, `pr.opened`, `pr.merged` and `pr.closed`, `trunk.moved`, `worktree.created` and `worktree.removed`, and agent and team lifecycle signals from what the room already watches, and anything can emit its own. A CI or pull request subscription follows the calling agent's own worktree branch.
-
-The GitHub-only signals `pr.behind` and `pr.conflicted` report an open PR falling behind its base or gaining confirmed conflicts, including on first sight. They fire on entry or a changed PR head while the state persists, not on repeated readings of the same head. Their PR payload has `state: "open"` and adds `pr_head`, `base` when known, and `behind_by` for `pr.behind`.
-
-GitHub's merge queue runs CI on its own commit, so a PR it rejects stays green. `pr.queued` and `pr.dequeued`, also GitHub-only, report an open PR entering the queue and leaving it without merging; `pr.dequeued` carries GitHub's `reason` and a `queue_checks_url` to the queue commit's checks when GitHub provides them.
+**Wake on a signal.** A timer guesses when something will happen; a [signal](/docs/harness/loops#signals) is the thing itself. RimZ emits `ci.passed` and `ci.failed`, `pr.opened`, `pr.merged` and `pr.closed`, `trunk.moved`, `worktree.created` and `worktree.removed`, agent and team lifecycle signals from what the room already watches, and workflow run signals as each run moves and ends, and anything can emit its own. A task fires on the state a signal reports with `--when`, and a workflow step or a team role hears the signal itself. On GitHub, `pr.behind`, `pr.conflicted`, `pr.queued`, and `pr.dequeued` also report a PR falling behind its base, gaining conflicts, or entering and leaving the merge queue. The [loop reference](/docs/reference/cli/loop#built-in-signals) lists when each signal fires and what it carries.
 
 ```sh
-# Wake me when CI fails on the branch this agent is working on
-rimz loop add ci-red --signal ci.failed --wait
+# Start a fixer each time CI turns red on the feature branch
+rimz loop add ci-red --when 'ci[feature]=failed' --repeat --agent codex -- \
+    -w ci-red "Fix the failing checks."
 
-# Wake me once, on the next merge
-rimz loop add merged --signal pr.merged --wait --once
+# Run a script once, when the checkout's pull request merges
+rimz loop add merged --when pr=merged -- ./scripts/announce-release.sh
 
 # Your own signal: a git hook, a deploy script, or another agent emits it
 rimz events emit deploy.finished --json '{"env":"prod","version":"1.4.2"}'
@@ -225,17 +218,19 @@ rimz config set remote_control.codex true     # ensure codex's remote-control da
 ```
 
 Both are off by default, and setting one back to `false` undoes it. The [remote guide](/docs/agents/remote#answer-asks-from-your-phone) shows exactly what each toggle runs. For every other agent, a [notification handler](/docs/harness/notifications) pushes the ask anywhere a shell command can reach.
+
+Questions written in prose can request the same attention with [`rimz asks raise`](/docs/reference/cli/asks#raise-or-withdraw-an-ask), across providers. Raised asks notify through RimZ's handlers; they are not provider-native mobile prompts.
 {/* sync:everyday-moves:end */}
 
 {/* sync:configuration:start */}
 ## Configuration
 
-RimZ runs with zero configuration, and everything you can tune is a plain file you own: no config daemon, no bespoke language. `rimz setup` detects the machine and writes commented defaults under `~/.rimz/` (`config.toml`, `theme.toml`, `loop.toml`, `remote.toml`), so the files are their own reference. Agent profiles, teams, and skills are Markdown beside them, under `~/.rimz/agents/`, `~/.rimz/teams/`, and `~/.rimz/skills/`. After setup, [`rimz config set`](/docs/customization/configuration) routes any dotted key to the owning file, validates the value, and writes it durably.
+RimZ runs with zero configuration, and everything you can tune is a plain file you own: no config daemon, no bespoke language. `rimz setup` detects the machine and writes commented defaults under `~/.rimz/` (`config.toml`, `theme.toml`, `loop.toml`, `remote.toml`), so the files are their own reference; the answers to its questions are written at its closing review. Agent profiles, teams, and skills are Markdown beside them, under `~/.rimz/agents/`, `~/.rimz/teams/`, and `~/.rimz/skills/`. [Packs](/docs/reference/cli/packs) supply definitions and skills from Git or linked checkouts below your own home files; linked checkout edits load without a copy or reinstall. After setup, [`rimz config set`](/docs/customization/configuration) routes any dotted key to the owning file, validates the value, and writes it durably.
 
 For the best experience, we recommend one pass of these:
 
 ```sh
-rimz setup                                    # once: detect the machine, write the commented defaults
+rimz setup                                    # once: write the commented defaults, ask hooks, keys, look
 
 # Appearance: truecolor, sharper glyphs, a companion
 rimz config set theme.style modern            # truecolor + Nerd Font icons
@@ -243,7 +238,7 @@ rimz config set theme.pets.enabled true       # an animated pet; `rimz list-pets
 
 # Hands-off work: recover and keep going while you're away
 rimz config set resume.auto_continue true     # resume rate-limit and API-error parks
-rimz config set harness.smart_compact 200k    # compact before a message once context passes 200k tokens (a percentage like "70%" works too)
+rimz config set harness.smart_compact 200k    # remind a filling turn to compact; compact before the next prompt
 rimz config set harness.budget 50/day         # cap what the room spends in a day
 
 # Answer asks from your phone (the move above)
@@ -254,7 +249,7 @@ rimz config set remote_control.codex true
 What each group does, with the depth one link away:
 
 - The modern look wants a truecolor terminal (Ghostty, WezTerm, Kitty, Alacritty) and a Nerd Font, inside RimZ tmux rooms and over `rimz remote` too. The color scheme defaults to TokyoNight Night; `rimz config set theme "Catppuccin Mocha"` picks any bundled scheme from `rimz list-themes`. Pets render as crisp pixels in Ghostty and kitty (tmux additionally needs 3.6+ with `allow-passthrough on`) and as cell art everywhere else, Zellij included. → [theming](/docs/customization/theme) · [pets](/docs/customization/pets)
-- Auto-continue resumes a parked agent the moment the provider's budget window resets and retries transient API errors on a backoff ramp; smart compaction sends the agent's compact command ahead of your text once context passes the threshold, so a long turn lands on a fresh window. Between them the pauses that would have stalled the fleet until morning clear themselves, and you are left with the decisions that actually need you. The room budget caps what that freedom costs, and the same cap exists per turn, per agent, per loop task, and per provider account. → [loops → keep the fleet moving](/docs/harness/loops#keep-the-fleet-moving) · [budgets](/docs/agents/budget)
+- Auto-continue resumes a parked agent the moment the provider's budget window resets and retries transient API errors on a backoff ramp; smart compaction reminds a filling turn to compact itself and continues it afterward, or compacts ahead of a message to an already-resting agent. Between them the pauses that would have stalled the fleet until morning clear themselves, and you are left with the decisions that actually need you. The room budget caps what that freedom costs, and the same cap exists per turn, per agent, and per provider account. → [loops → keep the fleet moving](/docs/harness/loops#keep-the-fleet-moving) · [budgets](/docs/agents/budget)
 - The remote-control toggles are the [answer-from-your-phone move](#step-away) above; the [remote guide](/docs/agents/remote#answer-asks-from-your-phone) shows exactly what each one runs.
 
 Two more settings change what a room launches under:
@@ -262,11 +257,11 @@ Two more settings change what a room launches under:
 ```sh
 rimz accounts add claude work                 # declare an account, share provider settings, install hooks
 rimz start --account claude=work              # a room whose Claude agents all run under `work`
-rimz config set agents.isolation sandbox      # Linux: a bubblewrap mount view for every agent pane
+rimz config set agents.isolation scoped       # Linux: a bubblewrap mount view for every agent pane
 ```
 
-- A [provider account](/docs/customization/accounts) has its own login and limits; its sessions, spend, and budget are shared with the provider's own account unless you declare it standalone. Pin a room's account with `rimz start --account` or `rimz accounts use`, or leave it unpinned to follow trusted project and machine defaults live. `rimz accounts use --reset claude` unpins Claude; `rimz accounts use claude default` pins Claude's own home instead. Agents already running keep their account; the guide covers child and loop-task overrides.
-- [Sandbox isolation](/docs/help/security#sandbox-isolation) gives each agent the room's own `/tmp` and the RimZ skill library merged into its provider's skill root, with a profile's `skills:` list deciding which skills the model may call on its own. It is a mount view and not containment: the host filesystem stays writable and your credentials stay readable. `rimz start` refuses to launch when bubblewrap is missing or unusable, and `--isolation host|sandbox` overrides the setting for one launch.
+- A [provider account](/docs/customization/accounts) has its own login and limits; its sessions, spend, and budget are shared with the provider's own account unless you declare it standalone. Pin a room's account with `rimz start --account` or `rimz accounts use`, or leave it unpinned to follow trusted project and machine defaults live. `rimz accounts use --reset claude` unpins Claude (omit the provider to unpin all); `rimz accounts use claude default` pins Claude's own home instead. Agents already running keep their account; the guide covers child and one-launch (`rimz agents --account`) overrides.
+- [Scoped isolation](/docs/help/security#scoped-isolation) gives each agent the room's own `/tmp` and the RimZ library and pack skills merged below its provider's own skills, with a profile's `skills:` list deciding which skills the model may call on its own. It is a mount view and not containment: the host filesystem stays writable and your credentials stay readable. `rimz start` warns when bubblewrap is missing or unusable, while a scoped agent launch refuses; `--isolation host|scoped` overrides the setting for one launch.
 
 The [setup guide](/docs/getting-started/setup) walks the whole first pass, agent hooks included; the [Zellij and tmux guide](/docs/customization/multiplexer) has a modern baseline with [ready-to-adopt example configs](https://github.com/rimio-ai/rimz/blob/main/examples/README.md?ref=docs), and the full key catalog is the [configuration guide](/docs/customization/configuration).
 {/* sync:configuration:end */}

@@ -7,7 +7,7 @@ Agents working in parallel need isolation, and Git already ships the primitive: 
 ```sh
 rimz agents claude,codex -w feat-a    # a pair, isolated on their own branch
 rimz teams forge -w feat-b            # a whole team, its own worktree
-rimz agents codex --from-pr 42        # a tree checked out from a pull request
+rimz worktree new --from-pr 42        # a tree checked out from a pull request
 ```
 
 ## Why a tree per task
@@ -26,14 +26,16 @@ Claude Code solves part of this. `claude --worktree` opens the session in a fres
 
 - **The whole layout lands in the tree.** `vim,codex+term` roots your editor, the agent, and a shell in one checkout, and a [team](/docs/harness/teams) isolates as a unit. Everyone in the tree works on the same files, so you edit what the agent edits and run its build in the shared shell.
 - **The tree opens ready to run.** Two committed manifests seed every new tree with the local files and shared directories a fresh checkout does not carry ([seed the tree](#seed-the-tree)).
-- **The tree is addressable.** Its name is also a [channel](/docs/harness/messaging#channels) name, so `@coder#feat-a` reaches the coder in that tree, and the sidebar groups the tree's panes as one block.
+- **The tree is addressable.** Its name is also a [channel](/docs/harness/messaging#channels) name, so `@coder#feat-a` reaches the coder in that tree. The sidebar groups its agents and shells as one block, including shells in subfolders, once the checkout appears in the cached worktree list.
 - **Cleanup proves the work landed.** RimZ reclaims a tree only once its content is verifiably on its base branch, and only a tree it created itself; worktrees from your own workflow keep running beside RimZ's, untouched ([cleanup](#cleanup-once-work-lands)).
 
 The wrapper stays thin: every step is plain Git, a file operation, or your own shell command ([what `-w` does on your machine](#what--w-does-on-your-machine)).
 
 ## Open a worktree
 
-`-w` (`--worktree`) puts the whole layout in a fresh RimZ-owned worktree. Pass a name to create or reuse a specific one, or a bare `-w` for a generated name like `brisk-harbor`. The layout grammar (`,` `+` `/`) is the same one [Agents](/docs/agents/fleet#compose-a-layout) covers; `-w` only decides where it lands.
+`-w` (`--worktree`) puts the whole layout in a RimZ-owned worktree. Pass a name to create or check an existing tree, or a bare `-w` for a generated name like `brisk-harbor`. The layout grammar (`,` `+` `/`) is the same one [Agents](/docs/agents/fleet#compose-a-layout) covers; `-w` selects its checkout.
+
+Before putting new agents on an old branch, check what it still holds. An existing tree with no agent occupying it and no work in it (no uncommitted files, and no commits that neither the trunk, nor its upstream, nor the pull request it was checked out from has) is entered with new sessions, so a tree `rimz worktree new` just made, or a pull request's tree at its head, whichever way it was checked out, takes `-w NAME` from a person or an agent alike. A tree holding work refuses with its age, last agent activity, uncommitted count, landed state, and the `--existing` command. `--existing` enters it as it is. Matching live or closed cohorts follow their own [relaunch table](/docs/reference/cli/agents#relaunch-into-a-named-worktree). Loop fires skip this check; a team or multi-agent fire that finds its own closed cohort in the tree still meets the closed-cohort rule.
 
 ```sh
 rimz agents claude,codex -w feat-a            # two agents in one isolated tree
@@ -54,14 +56,15 @@ Already made the tree with `git worktree add`? If it is in the configured worktr
 
 ### Start from a pull request
 
-`--from-pr <number|url>` fetches a pull request's head over your `origin` credentials and lands the layout in its worktree, named `pr-<N>` when creating one by default. Reach for it to address review comments or chase a failing check: the agent works the PR's own branch, and on a forge RimZ can ask, its fixes push straight back to the PR.
+`rimz worktree new --from-pr <number|url>` fetches a pull request's head over your `origin` credentials and checks it out in its own worktree, named `pr-<N>` by default, or names the tree that already serves it; launch into the tree it names with `-w`. Reach for it to address review comments or chase a failing check: the agent works the PR's own branch, and on a forge RimZ can ask, its fixes push straight back to the PR.
 
-If you started the same-repository PR's branch in a `-w` tree, `--from-pr` returns to that marked tree and records the PR number for later resume; when the tips differ, the [PR checkout rules](/docs/reference/cli/worktree#check-out-a-pull-request) determine whether RimZ asks you to choose or fast-forwards an unattended launch. Teams and multi-agent layouts first [reconcile the existing cohort](/docs/reference/cli/agents#relaunch-into-a-named-worktree), so a running team is reported without moving its branch or launching a duplicate.
+When a tree already records the PR, or you started a same-repository PR's branch in a `-w` tree, `--from-pr` names that tree and stops without fetching or moving anything; launch into it with `-w NAME`. A local branch of the PR's name that no tree holds moves forward to the PR head, and one carrying commits the PR lacks refuses ([PR checkout rules](/docs/reference/cli/worktree#check-out-a-pull-request)).
 
 ```sh
-rimz agents claude --from-pr 42               # review PR 42 in its own tree
-rimz agents codex --from-pr 42 -w review-42   # name the tree yourself
-rimz agents resume --from-pr 42               # come back to that PR's tree later
+rimz worktree new --from-pr 42                # check out PR 42; prints the tree it names
+rimz agents claude -w pr-42                   # review it there, in the tree it named
+rimz worktree new review-42 --from-pr 42      # name the tree yourself
+rimz agents resume pr-42                      # come back to that tree later
 ```
 
 The fetch works on any host. RimZ knows each one's PR ref, `refs/pull/<N>/head` on GitHub, Gitea, and Forgejo and `refs/merge-requests/<N>/head` on GitLab, and a PR URL must name the same host and repository as your `origin`.
@@ -69,6 +72,8 @@ The fetch works on any host. RimZ knows each one's PR ref, `refs/pull/<N>/head` 
 Whether the tree can push back is the part that varies, because it depends on an authenticated forge CLI that can say who owns the PR's head branch. RimZ asks `gh` when `origin` is on `github.com`, and `tea` when the `origin` hostname contains `gitea`, `forgejo`, or `codeberg`. The CLI reports whether the head branch lives in the origin repository or in a fork, and RimZ configures pushes to whichever it is, so your fixes go straight back to the PR.
 
 Everywhere else you get a review-only checkout: the exact PR head on a local branch, with no push destination configured, and a `review :` line on the create report saying why. That covers GitLab, a self-hosted forge whose hostname carries none of those names, and a host whose CLI is simply not installed. A CLI that is installed but cannot answer, usually because you are not logged in, refuses the checkout instead of quietly downgrading it; log in, or pass `--branch <name>` to ask for review-only on purpose. The full table of checkout shapes and refusals is in [pull request checkouts](/docs/reference/cli/worktree#check-out-a-pull-request).
+
+A pull request can come from anyone, and once its code is in a tree, your agents build it and run its tests as you. So before a fork or review-only checkout creates anything, RimZ checks whether the PR's head commit is the tip of a branch on `origin`, which only someone who can push there could have put in place (`git ls-remote --heads origin`, read after the fetch). When it is not, or when the branches of `origin` cannot be read, `rimz worktree new --from-pr` warns that the PR is external and its code is not verified, and asks before it goes on. Answer `y` and you get an ordinary tree, which `rimz worktree list` marks `external`. A script or an agent without a terminal passes `--allow-external` to say yes, and the tree records that the flag said it and which agent ran the command. The prompt, the flag, and the record are in [pull request checkouts](/docs/reference/cli/worktree#check-out-a-pull-request), and the threat this answers is in [security](/docs/help/security#pull-requests-from-outside).
 
 ### Seed the tree
 
@@ -107,14 +112,14 @@ removed = "~/bin/rimz-drop-target"
 
 Both commands are optional; neither runs by default. The script paths above are yours to supply. For an artifact directory, have the setup script choose a destination unique to the repository and worktree, then create and link it. Ignore `target/` in Git so the hook does not leave every tree dirty. The removal script undoes that setup using the same destination.
 
-If the machine's `config.toml` cannot be read or parsed, `rimz worktree new` and launches using `-w` or `--from-pr` refuse rather than silently skipping setup. Correct the reported file before retrying; `rimz config get` shows the strict config error. Listing and removing trees remain available with defaults and a warning.
+If the machine's `config.toml` cannot be read or parsed, `rimz worktree new` and launches using `-w` refuse rather than silently skipping setup. Correct the reported file before retrying; `rimz config get` shows the strict config error. Listing and removing trees remain available with defaults and a warning.
 
 The lifecycle runs in this order:
 
 1. RimZ creates and marks the tree, then finishes the copies and links from the seed files.
 2. It runs `created` as `sh -c <command>` with the new tree as its working directory, and waits before opening any launch panes. The command gets no stdin; stdout and stderr are captured, not streamed. A ten-minute timeout kills the hook's process group. A background process must detach stdout and stderr (for example, `command >/dev/null 2>&1 &`); otherwise the hook counts as running until those streams close, and reaching the timeout fails creation and rolls it back.
 3. A successful hook lets creation continue. `rimz worktree new` adds `  hook   : worktree.created ran` to its report; launches print nothing extra. Successful hook output is discarded.
-4. A nonzero exit, failure to start, or timeout fails creation and attempts to remove the tree and its branch; a local branch that existed before the tree, such as an adopted pull request branch, is kept. The error includes bounded tails of stdout and stderr and the config key to fix. If removal also fails, the error says `rollback failed: <error>` instead of `tree removed`; remove the leftover tree before retrying, since a named launch reuses it without rerunning the hook. Interrupting RimZ with SIGINT or SIGTERM while `created` runs can also leave a marked tree; remove it before retrying for the same reason.
+4. A nonzero exit, failure to start, or timeout fails creation and attempts to remove the tree and its branch; a local branch that existed before the tree, such as an adopted pull request branch, is kept. The error includes bounded tails of stdout and stderr and the config key to fix. If removal also fails, the error says `rollback failed: <error>` instead of `tree removed`; remove the leftover tree before retrying, since entering an existing tree with or without `--existing` does not rerun the hook. Interrupting RimZ with SIGINT or SIGTERM while `created` runs can also leave a marked tree; remove it before retrying for the same reason.
 5. Whenever RimZ successfully removes a tree, it runs `removed` from the repository root, after the directory is gone and before deleting any branch. That includes rollback after a failed `created`, explicit removal, sweep, garbage collection, and automatic cleanup. It uses the same shell, capture, and timeout rules. Failure only logs a warning and removal continues; detached cleanup may have no visible output. A dry-run sweep fires nothing.
 
 A successful setup command adds the hook line:
@@ -171,7 +176,7 @@ rimz config set agents.worktree.dir "../{repo}-worktrees"   # where sibling tree
 rimz config set agents.worktree.base fresh                  # branch from origin/HEAD, not local HEAD
 ```
 
-Unset, `base` gives a team the remote default branch fetched at launch; non-team launches and `rimz worktree new` keep local `HEAD`. Set it to `head`, `fresh`, or any Git ref to choose explicitly. Both keys read the main repository even when you launch from one of its linked worktrees, so `head` means the branch checked out in your main clone, not the one under your cursor, and `dir` puts the new tree beside that clone. `rimz worktree new --base <ref> --branch <name>` overrides the base and the branch name for one tree; the directory always comes from `dir`. Both fields are written up in [configuration → worktrees](/docs/customization/configuration#worktrees).
+Unset, `base` gives a team the remote default branch fetched at launch; non-team launches and `rimz worktree new` keep local `HEAD`, unless the launch passes `--from-trunk`, which takes the team default. Set it to `head`, `fresh`, or any Git ref to choose explicitly. Both keys read the main repository even when you launch from one of its linked worktrees, so `head` means the branch checked out in your main clone, not the one under your cursor, and `dir` puts the new tree beside that clone. `rimz worktree new --base <ref> --branch <name>` overrides the base and the branch name for one tree; the directory always comes from `dir`. Both fields are written up in [configuration → worktrees](/docs/customization/configuration#worktrees).
 
 Team launches [fetch trunk before branching](/docs/reference/cli/teams#launch-a-team), warning and falling back if the fetch fails. For an explicitly selected local base, the [stale-base warning](/docs/reference/cli/worktree#create-a-worktree) tells you when to fast-forward that base or choose `fresh` (`--base origin/main` for a single `worktree new`).
 
@@ -183,19 +188,19 @@ RimZ reclaims a tree only after proving its work landed, so a merged feature cle
 
 What happens when the last agent in a tree exits depends on how it exits, and the three cases differ enough to be worth knowing:
 
-- **The pane closes, or you kill it.** RimZ checks the tree. A clean one whose work has landed goes, branch and all, and says so on stderr: `rimz: removed clean worktree <path>`. A dirty or unproven one raises a `Choose (keep/remove/shell) [keep]:` prompt if you are there to answer it, and is kept if you are not.
+- **The pane closes, or you kill it.** RimZ checks the tree. A clean one whose work has landed and has no remaining holders goes, branch and all, and says so on stderr: `rimz: removed clean worktree <path>`. A dirty or unproven one raises a `Choose (keep/remove/shell) [keep]:` prompt if you are there to answer it, and is kept if you are not. Another agent, pane, armed loop task, team board short of `Done`, or unfinished workflow run keeps the tree without a prompt.
 - **An unattended run finishes.** Same check, same outcomes. This is the path a [scripted `-p` run](/docs/harness/scripting) or a [scheduled loop turn](/docs/harness/loops) takes, and it is why a fleet that works while you sleep does not leave trees behind.
-- **You quit the agent normally.** Nothing is reclaimed. The pane prints ``rimz: worktree <path> kept; `rimz worktree sweep` reclaims it once its work lands``, then drops to a shell inside the tree so you can commit, push, or look around.
+- **You quit the agent normally.** Nothing is reclaimed. The pane prints how to resume or relaunch the agent, then drops to a shell inside the tree so you can commit, push, or look around. `rimz worktree sweep` reclaims the tree once its work lands.
 
-`rimz worktree list` is the status read, and bare `rimz worktree` does the same. `STATE` says `landed`, `unlanded`, or `unknown`, appending ` · dirty` for uncommitted changes. The summary counts what is removable and what is occupied. Agent handles are the live holders that sweeping uses, not ended sessions; a pane with no agent reads `pane`.
+`rimz worktree list` is the status read, and bare `rimz worktree` does the same. `PR` gives the pull request a `--from-pr` tree was checked out from. `STATE` says `landed`, `unlanded`, or `unknown`, appending ` · dirty` for uncommitted changes. The summary counts what is removable and what is occupied. Agent handles are the live holders that sweeping uses, not ended sessions; a pane with no agent reads `pane`, a booked loop task reads `loop task NAME`, a holding team board reads `team NAME`, and an unfinished workflow run reads `workflow run ID`.
 
 ```console
 $ rimz worktree list
 2 worktrees in ~/code/query-engine-worktrees · 1 removable (rimz worktree sweep) · 1 in use
 
-WORKTREE  BRANCH  STATE             AGENTS
-auth      auth    unlanded · dirty  @coder#auth
-feat-a    feat-a  landed            -
+WORKTREE  BRANCH  PR  STATE             HOLDERS
+auth      auth    -   unlanded · dirty  @coder#auth
+feat-a    feat-a  -   landed            -
 ```
 
 When you are ready to land local work, `rimz worktree merge auth` names its destination and asks before moving anything. For a local base, the destination is the branch that `list` measures against, including `master` or a stacked feature branch, falling back to the trunk once the base is superseded. With no agent or pane left in the worktree and both checkouts clean, RimZ rebases the work onto that branch and advances it by fast-forward in whichever checkout holds it. A conflict aborts the rebase and leaves the destination unchanged rather than creating a merge commit. The destination must be checked out; a snapshot commit is not a branch you can land on. Scripts use `--yes`; without a terminal and without that flag, RimZ refuses.
@@ -210,7 +215,11 @@ landed auth on main
   the worktree stays at ~/code/query-engine-worktrees/auth; `rimz worktree remove auth` reclaims it
 ```
 
-Merging leaves the tree in place. `rimz worktree sweep` is the routine that takes it away: it removes every marked tree that is clean, proven landed, and unoccupied, reports what it reclaimed and why it kept the rest, and previews with `--dry-run`. `rimz gc` runs the same sweep alongside the other maintenance areas. A sweep never forces, so a tree you are still working in survives it.
+Merging leaves the tree in place. `rimz worktree sweep` is the routine that takes it away: it removes every marked tree that is clean, proven landed, and has no holders, reports what it reclaimed and why it kept the rest, and previews with `--dry-run`. `rimz gc` runs the same sweep alongside the other maintenance areas. A sweep never forces, so a tree you are still working in survives it.
+
+A follow-up loop booked in a tree keeps it too, even after the last agent exits. Its holder reads `loop task NAME` in listing and sweep reports. Remove or disable the task to release the tree; a pause keeps it, and its deadline releases it. Fan-out tasks have a narrower hold, listed in the [sweep reference](/docs/reference/cli/worktree#sweep-landed-worktrees). You can still explicitly `merge` or `remove` a loop-held tree. If task state cannot be read, sweeping removes no trees and says which source needs repair.
+
+A team's board behind the checkout-root `.rimz/team` link also keeps it after everyone stops, until the board reaches `Done`. Listing, sweeping, and `gc` name `team NAME` under `in use`. A board without a stage or one that cannot be read stays protective; a missing board, a dangling link, or a `.rimz` shared through `.worktreelink` does not. Flip the team to `Done` to release it for automatic cleanup, or explicitly `merge` or `remove` the tree. Subdirectory boards and legacy root boards do not hold the checkout.
 
 ```console
 $ rimz worktree sweep
@@ -233,9 +242,9 @@ $ rimz worktree remove feat-a
 removed feat-a
 ```
 
-The first refusal is for an agent or an open pane still working in the tree, naming what holds it. A stale record left by a crashed agent does not count, so a crash never leaves you unable to reclaim the tree. Once the tree is empty, uncommitted changes refuse with the file count and a commit-or-stash fix. Unlanded work refuses with the commit count, comparison ref, and `rimz worktree merge NAME` hint; unknown landing asks you to land the work yourself. Sweeping shows every keep reason, grouped under the first; use `sweep --json` or `list --json` for reason ids and full holders.
+The first refusal is for an agent, an open pane, or an unfinished workflow run scoped inside the tree, naming what holds it. A workflow run keeps its tree until it ends, even with no agent there; cancel it with the refusal's `rimz workflow cancel <run-id>` command, or use `--force`. A stale record left by a crashed agent does not count, so a crash never leaves you unable to reclaim the tree. Once the tree has no holders, uncommitted changes refuse with the file count and a commit-or-stash fix. Unlanded work refuses with the commit count, comparison ref, and `rimz worktree merge NAME` hint; unknown landing asks you to land the work yourself. Sweeping shows every keep reason, grouped under the first; use `sweep --json` or `list --json` for reason ids and full holders.
 
-Removal deletes the branch with the tree when Git considers it merged or RimZ proves its work landed. Otherwise the branch stays and the report adds `branch kept: its work is not proven landed on TARGET`, so the commits are still reachable by name. `--force` skips the refusals and deletes the branch regardless, printing its full tip and a `git branch BRANCH OID` restore command when the tip could be read; when a live agent is in the tree it warns first, then removes anyway.
+Removal deletes the branch with the tree when Git considers it merged or RimZ proves its work landed. Otherwise the branch stays and the report adds `branch kept: its work is not proven landed on TARGET`, so the commits are still reachable by name. `--force` skips the refusals and deletes the branch regardless, printing its full tip and a `git branch BRANCH OID` restore command when the tip could be read; when the tree is held it warns first, then removes anyway. After removal it cancels every unfinished workflow run whose checkout lies inside the tree, or that has a step working there, in whichever room started it. Each cancellation gets a receipt naming `worktree removed`. If one fails, removal still stands; the command exits non-zero and prints `rimz workflow cancel <run-id>` to finish it.
 
 `rimz worktree cd auth` opens your user shell rooted in that checkout, for the times you want to look before you decide. Exit the shell to return to the directory where you started.
 
