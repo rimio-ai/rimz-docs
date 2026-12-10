@@ -1,4 +1,4 @@
-import { clip, rowWidth, seg, type Row, type Segment } from './cells.ts';
+import { blank, clip, rowWidth, seg, type Row, type Segment } from './cells.ts';
 import { layoutRects, parseLayout, type Rect } from './layout.ts';
 import { brand, tone, type Kind } from './palette.ts';
 import { composePane } from './pane.ts';
@@ -64,13 +64,16 @@ export function composeRoom(world: World, { t, selection, provider }: { t: numbe
   const titles = new Map<string, Row>();
   for (const p of rects) {
     const pane = panes[p.id];
-    const label: Row = pane.team
-      ? [seg(' ' + pane.team, { fg: tone.meta }), seg(' · ' + pane.title + ' ', { fg: brand[pane.kind] })]
-      : [seg(' ' + pane.title + ' ', { fg: brand[pane.kind] })];
+    const label: Row =
+      pane.kind === 'shell'
+        ? [seg(' ' + pane.title + ' ', { fg: tone.body })]
+        : pane.team
+          ? [seg(' ' + pane.team, { fg: tone.meta }), seg(' · ' + pane.title + ' ', { fg: brand[pane.kind] })]
+          : [seg(' ' + pane.title + ' ', { fg: brand[pane.kind] })];
     titles.set(p.y - 1 + ':' + (SIDEBAR_COLS + p.x + 2), clip(label, p.w - 3));
   }
   const bodies = new Map(
-    rects.map((p) => [p.id, p.h === 1 ? [[]] : composePane(panes[p.id], p.w, p.h, { tick, active: p.id === selection })]),
+    rects.map((p) => [p.id, p.h === 1 ? [[blank(p.w)]] : composePane(panes[p.id], p.w, p.h, { tick, active: p.id === selection })]),
   );
 
   const rows: Row[] = [];

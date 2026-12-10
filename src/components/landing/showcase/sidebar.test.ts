@@ -5,15 +5,16 @@ import { type Row, rowWidth } from './cells.ts';
 import { worldAt } from './engine.ts';
 import { FRAMES, G, HOUR_FACES } from './glyphs.ts';
 import { brand, type Kind } from './palette.ts';
-import { composeRoom, ROOM_COLS, ROOM_ROWS } from './room.ts';
+import { composeRoom, ROOM_COLS, ROOM_ROWS, windowRects } from './room.ts';
 import { livingCards } from './scenes/living-cards.ts';
 import { mixedCrew } from './scenes/mixed-crew.ts';
 import { teams } from './scenes/teams.ts';
+import { workflows } from './scenes/workflows.ts';
 import { composeSidebar, SIDEBAR_COLS } from './sidebar.ts';
 
 const text = (row: Row) => row.map((s) => s.text).join('');
 
-const SCENES = [teams, mixedCrew, livingCards];
+const SCENES = [teams, mixedCrew, livingCards, workflows];
 
 function sidebarAt(t: number, selection?: string, scene = livingCards) {
   const w = worldAt(scene, t);
@@ -255,4 +256,98 @@ test('the four CLIs message each other through RimZ', () => {
   assert.match(at(6_000), /❯ Type: AGENT_MESSAGE.*\n.*From: @research/);
   assert.match(at(6_800), /› Type: AGENT_MESSAGE.*\n.*From: @planner/);
   assert.match(at(16_000), /From: @reviewer/);
+});
+
+const flowAt = (t: number) => {
+  const w = worldAt(workflows, t);
+  const { rows, hits } = composeRoom(w, { t, selection: w.selection });
+  const room = rows.map(text);
+  const { rects } = windowRects(w, 'steward');
+  const term = rects.find((r) => r.id === 'term')!;
+  const shell = room.slice(term.y, term.y + term.h).map((l) => [...l].slice(SIDEBAR_COLS + term.x, SIDEBAR_COLS + term.x + term.w).join(''));
+  const sidebar = room.map((l) => [...l].slice(0, SIDEBAR_COLS).join(''));
+  const card = (id: string) => {
+    const { top, height } = hits.cards.find((h) => h.id === id)!;
+    return sidebar.slice(top, top + height);
+  };
+  return { w, room, shell, sidebar, card };
+};
+
+test('the Workflows key frame: run strips, a waiting and booking steward, and a sleeping watcher', () => {
+  const { sidebar, card } = flowAt(workflows.keyFrameMs);
+  assert.ok(sidebar.some((l) => /^ {3}ship ◉ coder 1h28m +1h56m $/.test(l)), 'the ship strip leaves its state to the coder card');
+  assert.ok(sidebar.some((l) => l.includes(' merge-lane ' + G.ciPassing + ' #91 ') && l.endsWith(G.prQueue + ' main ')), 'an open PR in the merge queue');
+  assert.ok(sidebar.some((l) => /^ {3}land ◉ merge queue watching 39m +41m $/.test(l)));
+  const steward = card('steward');
+  assert.ok(FRAMES.delegating.includes([...steward[0]][1]), 'a workflow report owed keeps the steward delegating');
+  assert.match(steward[1], /^▌  wakes when workflow ship ends +▐$/);
+  assert.match(steward[4], new RegExp('^▌  ' + G.waits + ' waits \\(1\\) · ' + G.booked + ' booked \\(2\\) +1 running▐$'));
+  assert.ok(steward[5].includes(G.signal + ' workflow · ship') && steward[5].endsWith(HOUR_FACES[7] + '  1h▐'));
+  assert.match(steward[6], /^▌ {4}⣾ bumper · deps bump +<1m▐$/);
+  assert.deepEqual(steward.slice(7).map((l) => l.trim()), ['▌    ' + G.booked + ' writer · changelog                            ▐', '▌      once at 2026-12-11 07:00                      ▐'].map((l) => l.trim()));
+  const watcher = card('watcher');
+  assert.ok(watcher[0].startsWith('▎' + G.sleeping + ' watcher · '), 'the moon head');
+  assert.match(watcher[1], /wakes in 29m/);
+  assert.ok(watcher.some((l) => l.includes(G.timer + ' timer · in 29m')) && watcher.some((l) => l.includes(G.signal + ' signal · pr.merged')));
+  assert.ok(sidebar.some((l) => l.includes(G.sleeping + ' 1')), 'the cockpit counts one sleeper');
+  assert.ok(card('bumper')[0].includes(' bumper · Haiku 4.5 · '), 'the booked launch has its own card');
+});
+
+test('the check-in wakes the watcher, which opens in the stack and sleeps again on a fresh one', () => {
+  const before = flowAt(5_500);
+  assert.match(before.card('watcher')[1], /wakes in 1m/);
+  assert.match(before.room[50], /┣━━ watcher \(@amber-heron\) ━+┫/);
+  const woken = flowAt(6_000);
+  assert.ok(FRAMES.working.includes([...woken.card('watcher')[0]][1]));
+  assert.ok(!woken.card('watcher').some((l) => l.includes(' timer · ')), 'the fired timer is consumed');
+  assert.match(woken.room[0], /┳━━ steward \(@still-brook\) ━+┳━━ bash /);
+  assert.match(woken.room[2], /┣━━ watcher \(@amber-heron\) ━+┫/);
+  assert.match(woken.room.join('\n'), /› Type: WAIT .*\n.*From: @rimz.*\n.*Content:.*\n.*waited 30m \[watch-quiet-fern\]/);
+  const asleep = flowAt(7_400).card('watcher');
+  assert.ok(asleep[0].includes(G.sleeping + ' watcher'));
+  assert.match(asleep[1], /wakes in 30m/);
+});
+
+test('the booking fires at 02:00, and the run\'s report wakes the steward when ship ends', () => {
+  const before = flowAt(7_900).card('steward');
+  assert.ok(before[4].startsWith('▌  ' + G.waits + ' 1 · ' + G.booked + ' 2 ') && before[4].endsWith('once at 2026-12-11 02:00▐'), 'the long title yields to the next booking');
+  assert.ok(!flowAt(7_900).w.groups[0].cards.some((c) => c.id === 'bumper'));
+  assert.ok(flowAt(13_900).sidebar.some((l) => l.includes('ship ◉ coder')));
+  const ended = flowAt(14_000);
+  assert.ok(!ended.sidebar.some((l) => l.includes('ship ◉')), 'a run that ends drops its strip');
+  const steward = ended.card('steward');
+  assert.ok(FRAMES.working.includes([...steward[0]][1]));
+  assert.ok(steward[4].startsWith('▌  ' + G.booked + ' booked (2) ') && !steward.some((l) => l.includes(' workflow · ')));
+  assert.match(ended.room.join('\n'), /❯ Type: WORKFLOW_REPORT.*\n.*From: @rimz.*\n.*Content:.*\n.*workflow run wf_[0-9a-f]{32} \(ship\)/);
+});
+
+test('the shell pane prints rimz workflow show and rimz loop list in their own columns', () => {
+  const { shell } = flowAt(workflows.keyFrameMs);
+  const width = shell[0].length;
+  const step = shell.find((l) => l.includes('coder  @swift-otter'))!;
+  assert.deepEqual([step.indexOf('3'), step.indexOf('▸'), step.indexOf('agent'), step.indexOf('coder')], [4, 6, 9, 19], 'index, glyph, kind and subject at columns 5, 7, 10 and 20');
+  assert.ok(step.endsWith(' 1h12m'), 'the duration ends at the right edge');
+  assert.equal(shell[shell.indexOf(step) + 1].indexOf('running · mid-turn since 01:43'), 19);
+  assert.ok(shell.includes('ship · running 1h40m'.padEnd(width)));
+  const at = shell.findIndex((l) => l.startsWith('$ rimz loop list'));
+  assert.deepEqual(
+    shell.slice(at + 1, at + 14).map((l) => l.trimEnd()),
+    [
+      '~/code/harbor · room open · 4 tasks · next: bump in 2m',
+      '',
+      'ROUTINE',
+      '  NAME  RUNS               NEXT    ACTION         LAST',
+      '  lint  cron `30 * * * *`  in 32m  run make lint  ✓ 28m ago',
+      '',
+      'WAITING' + ' '.repeat(width - 26) + 'one-offs, fire once',
+      '  NAME   WAITING FOR                           THEN',
+      '  bump   once at 2026-12-11 02:00 · deps bump  launch bumper',
+      '  notes  once at 2026-12-11 07:00 · changelog  launch writer',
+      '',
+      'WAKE-UPS  1 wait · all healthy · rimz loop list --all',
+      '$',
+    ],
+  );
+  const typing = flowAt(6_500).shell;
+  assert.equal(typing.findLastIndex((l) => l.trim() !== ''), typing.findIndex((l) => l.startsWith('$ rimz loop list')), 'no prompt while the command runs');
 });

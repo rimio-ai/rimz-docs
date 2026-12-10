@@ -1,4 +1,5 @@
 import type { Pane, PaneLine } from '../pane.ts';
+import type { ShellPane } from '../shell-pane.ts';
 import type { Context, World } from '../world.ts';
 
 // The verbs scenes script their worlds with.
@@ -13,7 +14,11 @@ export const envelope = (from: string, body: string, reply = false): PaneLine =>
 
 export const card = (w: World, id: string) => w.groups.flatMap((g) => g.cards).find((c) => c.id === id)!;
 
-export const pane = (w: World, id: string) => w.windows.find((x) => id in x.panes)!.panes[id];
+const windowPane = (w: World, id: string) => w.windows.find((x) => id in x.panes)!.panes[id];
+
+export const pane = (w: World, id: string) => windowPane(w, id) as Pane;
+
+export const shell = (w: World, id: string) => windowPane(w, id) as ShellPane;
 
 export const select = (w: World, id: string, at: number) => {
   w.selection = id;

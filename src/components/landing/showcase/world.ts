@@ -1,11 +1,11 @@
 import type { Kind } from './palette.ts';
-import type { Pane } from './pane.ts';
+import type { WindowPane } from './pane.ts';
 
 // The state a scene animates. Everything the room draws derives from it, so a
 // scene sets facts (tokens, ages, roles), never colours or glyphs.
 
 /** The card head: RimZ's lead role (labels/glyphs.rs::agent_role). */
-export type Role = 'working' | 'thinking' | 'delegating' | 'compacting' | 'asking' | 'idle' | 'done';
+export type Role = 'working' | 'thinking' | 'delegating' | 'compacting' | 'asking' | 'sleeping' | 'idle' | 'done';
 
 export type Context =
   /** A real reading of the latest call; cache reads are the rest of `tokens`. */
@@ -28,6 +28,23 @@ export type Entry = {
   model?: string;
   effort?: string;
   runtimeSec?: number;
+};
+
+/**
+ * A pending wait that wakes its agent (agents/state.rs::PendingWaitTrigger): a
+ * timer `leftSec` from due, a signal by its key, or a workflow run's report by
+ * the run's name. `ageSec` is the time since it was armed.
+ */
+export type Trigger = { kind: 'timer'; leftSec: number; ageSec: number } | { kind: 'signal' | 'workflow'; subject: string; ageSec: number };
+
+/** A one-off loop launch the agent booked (store/snapshot/row.rs::SidebarBooking): waiting on its time, then live. */
+export type Booking = {
+  profile: string;
+  task: string;
+  /** When it fires, as `YYYY-MM-DD HH:MM`. */
+  at: string;
+  /** The launched agent once it fires. */
+  live?: { role: Role; runtimeSec: number };
 };
 
 export type Card = {
@@ -55,7 +72,11 @@ export type Card = {
   compacted?: boolean;
   subagents?: Entry[];
   launched?: Entry[];
+  /** Agents it waits on. */
   waits?: Entry[];
+  /** Timers, signals and workflow reports it waits on, in the order the card lists them. */
+  triggers?: Trigger[];
+  bookings?: Booking[];
 };
 
 /** A team's stage track on its lane (store/snapshot/view/model.rs::SidebarPipeline). */
@@ -70,7 +91,29 @@ export type Pipeline = {
   totalSec: number;
 };
 
-export type Group = { lane: string; ahead: number; added: number; removed: number; pipeline?: Pipeline; cards: Card[] };
+/** A workflow run in a checkout (sections/worktree/workflow.rs::workflow_line): its open step and the two clocks. */
+export type Strip = {
+  name: string;
+  /** The open step: an agent step's profile, a team's name, a shell step's command. */
+  summary: string;
+  /** The step's state word, which the step owner's card says instead when it is in the group. */
+  word: string;
+  owner?: string;
+  stepSec: number;
+  runSec: number;
+};
+
+export type Group = {
+  lane: string;
+  ahead: number;
+  added: number;
+  removed: number;
+  /** An open PR in the merge queue with CI passing. */
+  pr?: number;
+  strips?: Strip[];
+  pipeline?: Pipeline;
+  cards: Card[];
+};
 
 export type Tokens = { total: number; input: number; output: number; cacheRead: number };
 
@@ -109,7 +152,7 @@ export type Totals = Tokens & { sessions: number; usd: number };
 /** A tmux window: its panes, keyed by card id (or `parent.child` for a subagent), laid out by a team layout string. */
 export type Window = {
   layout: string;
-  panes: Record<string, Pane>;
+  panes: Record<string, WindowPane>;
   /** Stack members open when no selected pane is in their stack. */
   open?: string[];
 };

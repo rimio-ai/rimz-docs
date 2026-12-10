@@ -1,7 +1,7 @@
 import { blank, cells, fit, pin, rowWidth, seg, type Row, type Segment } from './cells.ts';
 import { FRAMES, G, HOUR_FACES } from './glyphs.ts';
 import { blend, brand, budgetTone, contextHeat, heatTone, lift, tone, type Kind } from './palette.ts';
-import type { Block, Budget, Cache, Card, Entry, Group, Pipeline, Provider, Role, Tokens, Totals, World } from './world.ts';
+import type { Block, Booking, Budget, Cache, Card, Entry, Group, Pipeline, Provider, Role, Strip, Tokens, Totals, Trigger, World } from './world.ts';
 
 // The RimZ sidebar at 54 columns: cockpit on top, worktree groups of agent
 // cards in the middle, the provider dashboard pinned to the bottom. Layout and
@@ -49,6 +49,7 @@ export function composeSidebar(
     const lane = group.cards.some((c) => c.id === selection);
     const frame = lane ? 'lane' : 'none';
     body.push(framed(groupHeader(group, lane), frame));
+    for (const strip of group.strips ?? []) body.push(framed(stripRow(strip, group.cards), frame));
     if (group.pipeline) body.push(framed(pipelineRow(group.pipeline, group.cards), frame));
     for (const card of group.cards) {
       const selected = card.id === selection;
@@ -216,7 +217,8 @@ function cockpit(world: World): Row[] {
 
 type Bucket = 'ask' | 'failed' | 'paused' | 'done' | 'working' | 'sleeping' | 'idle';
 
-const bucketOf = (role: Role): Bucket => (role === 'asking' ? 'ask' : role === 'idle' ? 'idle' : role === 'done' ? 'done' : 'working');
+const bucketOf = (role: Role): Bucket =>
+  role === 'asking' ? 'ask' : role === 'sleeping' ? 'sleeping' : role === 'idle' ? 'idle' : role === 'done' ? 'done' : 'working';
 
 /** labels/meters.rs::token_breakdown_spans: total, then input, output and cache reads. */
 function tokenSpans(t: Tokens, when: string): Row {
@@ -239,6 +241,8 @@ const TRUNK = 'main';
 
 function groupHeader(g: Group, lane: boolean): Row {
   const left = [seg(G.branch + ' ' + g.lane, { fg: tone.body, bold: true, title: g.lane === TRUNK ? 'The main checkout' : 'Worktree ' + g.lane })];
+  const pr = g.pr === undefined ? '' : 'Pull request #' + g.pr;
+  if (pr) left.push(blank(1), seg(G.ciPassing, { fg: tone.good, title: pr + ': CI passing' }), blank(1), seg('#' + g.pr, { fg: tone.cool, title: pr }));
   const git = 'Branch ' + g.lane + ': ' + g.ahead + ' commits ahead of main, +' + g.added + ' -' + g.removed + ' lines';
   const right = g.lane === TRUNK ? [] : [
     seg('⇡' + g.ahead, { fg: tone.body, dim: true, title: git }),
@@ -247,13 +251,26 @@ function groupHeader(g: Group, lane: boolean): Row {
     blank(1),
     seg('-' + g.removed, { fg: tone.alarm, dim: true, title: git }),
     blank(2),
-    seg(G.trunk + ' main', { fg: tone.body, title: 'Branched from main and not merged yet' }),
+    pr
+      ? seg(G.prQueue + ' main', { fg: tone.cool, title: pr + ' is in the merge queue for main' })
+      : seg(G.trunk + ' main', { fg: tone.body, title: 'Branched from main and not merged yet' }),
   ];
   const gap = CONTENT - rowWidth(left) - rowWidth(right);
   const filler = lane
     ? [blank(1), seg('┄'.repeat(gap - 2), { fg: tone.selection, dim: true }), blank(1)]
     : [seg(' '.repeat(gap), { fg: tone.faint })];
   return [...left, ...filler, ...right];
+}
+
+/** workflow.rs::workflow_line: the run's open step and its age, the run's age pinned right; the step owner's card, when in the group, says the state. */
+function stripRow(s: Strip, cards: Card[]): Row {
+  const title = 'Workflow ' + s.name + ': step ' + s.summary + ', ' + runDuration(s.stepSec) + ' in this step';
+  const word = cards.some((c) => c.id === s.owner) ? [] : [blank(1), seg(s.word, { fg: tone.body, title })];
+  return pin(
+    [blank(2), seg(s.name, { fg: tone.meta, title }), blank(1), seg('◉ ' + s.summary, { fg: tone.clay, bold: true, title }), ...word, seg(' ' + runDuration(s.stepSec), { fg: tone.muted, title })],
+    [seg(runDuration(s.runSec), { fg: tone.muted, title: 'Workflow ' + s.name + ' has run ' + runDuration(s.runSec) })],
+    CONTENT,
+  );
 }
 
 /**
@@ -296,6 +313,7 @@ const NATURAL: Partial<Record<Role, string>> = {
   delegating: tone.clay,
   compacting: tone.meta,
   asking: tone.warn,
+  sleeping: tone.cool,
   done: tone.good,
 };
 
@@ -305,6 +323,7 @@ const ROLE_TITLE: Record<Role, string> = {
   delegating: 'Delegating: its subagents or waits hold the turn',
   compacting: 'Compacting its context',
   asking: 'Waiting on you: it asked a question',
+  sleeping: 'Sleeping: a wait will wake it',
   idle: 'Idle',
   done: 'Done',
 };
@@ -315,16 +334,33 @@ const ROLE_WORD: Record<Role, string> = {
   delegating: 'delegating',
   compacting: 'compacting',
   asking: 'waiting on you',
+  sleeping: 'sleeping',
   idle: 'idle',
   done: 'done',
 };
 
-const cardLabel = (card: Card) => card.handle + ', ' + card.model + ', ' + ROLE_WORD[card.role] + ': ' + card.description;
+const cardLabel = (card: Card) => card.handle + ', ' + card.model + ', ' + ROLE_WORD[card.role] + ': ' + describe(card).text;
+
+/** agents/state.rs::PendingWaitTrigger::headline. */
+const headline = (t: Trigger) => (t.kind !== 'timer' ? t.subject : t.leftSec > 0 ? 'in ' + Math.ceil(t.leftSec / 60) + 'm' : 'due');
+
+/** agents/state.rs::PendingWait::label. */
+function waitLabel(t: Trigger): string {
+  if (t.kind === 'timer') return t.leftSec > 0 ? 'wakes ' + headline(t) : 'wakes now';
+  return t.kind === 'signal' ? 'wakes on ' + t.subject : 'wakes when workflow ' + t.subject + ' ends';
+}
+
+/** row.rs::AgentCard::description: a card at rest on a wait says what wakes it. */
+function describe(card: Card): { text: string; waiting: boolean } {
+  const wait = card.role === 'sleeping' || card.role === 'delegating' ? card.triggers?.[0] : undefined;
+  return wait ? { text: waitLabel(wait), waiting: true } : { text: card.description, waiting: !!card.waiting };
+}
 
 function head(role: Role, tick: number): string {
   if (role === 'idle') return G.idle;
   if (role === 'done') return G.done;
   if (role === 'asking') return G.ask;
+  if (role === 'sleeping') return G.sleeping;
   const frames = [...FRAMES[role]];
   return frames[tick % frames.length];
 }
@@ -355,8 +391,9 @@ function identity(card: Card, selected: boolean, tick: number): Row {
 
 /** The due-message mark ends level with the meter's percent (agent_card/mod.rs::message_marks). */
 function description(card: Card, selected: boolean): Row {
-  const fg = card.waiting || !selected ? tone.body : tone.fg;
-  const left = [blank(2), seg(card.description, { fg, italic: card.waiting, title: card.waiting ? 'What it waits on' : 'What it is doing' })];
+  const { text, waiting } = describe(card);
+  const fg = waiting || !selected ? tone.body : tone.fg;
+  const left = [blank(2), seg(text, { fg, italic: waiting, title: waiting ? 'What it waits on' : 'What it is doing' })];
   if (!card.due) return left;
   const title = card.due + (card.due === 1 ? ' message' : ' messages') + ' queued for ' + card.handle + ', due now';
   return pin(left, [seg(G.due, { fg: tone.cool, title }), seg(' ' + card.due, { fg: tone.body, title }), blank(6)], CONTENT);
@@ -433,11 +470,14 @@ function meter(card: Card): Row {
   ];
 }
 
+/** labels/glyphs.rs::hour_age_glyph: one face per eighth of the first hour. */
+const hourFace = (sec: number) => HOUR_FACES[Math.min(8, Math.max(1, Math.floor((Math.min(sec, 3600) * 8) / 3600))) - 1];
+
 /** gauge.rs::cache_age_pin: an hour face and the quiet time, from five minutes on. */
 function agePin(card: Card, measured: boolean): Segment | null {
   const c = card.cache;
   if (!c || card.compacted || !measured || c.ageSec < 300) return null;
-  const face = HOUR_FACES[Math.min(8, Math.max(1, Math.floor((Math.min(c.ageSec, 3600) * 8) / 3600))) - 1];
+  const face = hourFace(c.ageSec);
   const p = phase(c);
   const ttl = Math.round(c.ttlSec / 60) + 'm cache';
   let fg: string = tone.muted;
@@ -503,35 +543,83 @@ function delegation(card: Card, tick: number): Row[] {
   const subs = card.subagents ?? [];
   const launched = card.launched ?? [];
   const waits = card.waits ?? [];
+  const triggers = card.triggers ?? [];
+  const bookings = card.bookings ?? [];
   const kinds: [string, string, number][] = [
     [G.subagents, 'subagents', subs.length],
     ['▶', 'launched', launched.length],
-    [G.waits, 'waits', waits.length],
+    [G.waits, 'waits', waits.length + triggers.length],
+    [G.booked, 'booked', bookings.length],
   ];
-  const left = kinds
-    .filter(([, , n]) => n > 0)
-    .flatMap(([glyph, label, n], i): Row => [
-      ...(i ? [sep()] : []),
-      seg(glyph, { fg: tone.meta, title: label[0].toUpperCase() + label.slice(1) }),
-      seg(' ' + label + ' (' + n + ')', { fg: tone.body }),
-    ]);
-  if (!left.length) return [];
+  const halves = (long: boolean): Row =>
+    kinds
+      .filter(([, , n]) => n > 0)
+      .flatMap(([glyph, label, n], i): Row => [
+        ...(i ? [sep()] : []),
+        seg(glyph, { fg: tone.meta, title: label[0].toUpperCase() + label.slice(1) + ' (' + n + ')' }),
+        seg(long ? ' ' + label + ' (' + n + ')' : ' ' + n, { fg: tone.body }),
+      ]);
+  if (!kinds.some(([, , n]) => n > 0)) return [];
   const done = [...subs, ...launched].filter((e) => e.role === 'done').length;
   const spend = subs.reduce((n, e) => n + (e.usd ?? 0), 0);
-  const right: Row = [];
-  if (done) right.push(seg(G.done + ' done (' + done + ')', { fg: tone.muted, title: 'Finished subagents and launches' }));
-  if (spend >= 0.005) {
-    if (right.length) right.push(blank(2));
-    right.push(seg(dollars(spend), { fg: tone.money, title: 'Spent by its subagents' }));
-  }
-  const running = (e: Entry) => e.role !== 'done';
+  const running = bookings.filter((b) => b.live).length;
+  const next = bookings.find((b) => !b.live);
+  const right = [
+    running ? [seg(running + ' running', { fg: tone.muted, title: running + ' booked launch running' })] : [],
+    !running && next ? [seg('once at ' + next.at, { fg: tone.muted, title: 'The next booked launch' })] : [],
+    done ? [seg(G.done + ' done (' + done + ')', { fg: tone.muted, title: 'Finished subagents and launches' })] : [],
+    spend >= 0.005 ? [seg(dollars(spend), { fg: tone.money, title: 'Spent by its subagents' })] : [],
+  ]
+    .filter((r) => r.length)
+    .flatMap((r, i) => (i ? [blank(2), ...r] : r));
+  const room = rowWidth(right) + (right.length ? 1 : 0);
+  const left = rowWidth(halves(true)) + 2 + room <= CONTENT ? halves(true) : halves(false);
+  const active = (e: Entry) => e.role !== 'done';
   const entries = [
-    ...subs.filter(running).flatMap((e) => entry(e, tick, 'subagent')),
+    ...subs.filter(active).flatMap((e) => entry(e, tick, 'subagent')),
     ...waits.flatMap((e) => entry(e, tick, 'peer')),
-    ...launched.filter(running).flatMap((e) => entry(e, tick, 'peer')),
-    ...[...subs, ...launched].filter((e) => !running(e)).flatMap((e) => entry(e, tick, subs.includes(e) ? 'subagent' : 'peer')),
+    ...triggers.map(triggerRow),
+    ...launched.filter(active).flatMap((e) => entry(e, tick, 'peer')),
+    ...bookings.flatMap((b) => bookingRows(b, tick)),
+    ...[...subs, ...launched].filter((e) => !active(e)).flatMap((e) => entry(e, tick, subs.includes(e) ? 'subagent' : 'peer')),
   ];
   return [pin([blank(2), ...left], right, CONTENT), ...entries];
+}
+
+const TRIGGER: Record<Trigger['kind'], { glyph: string; title: string }> = {
+  timer: { glyph: G.timer, title: 'A timer wakes it' },
+  signal: { glyph: G.signal, title: 'A signal wakes it' },
+  workflow: { glyph: G.signal, title: "The workflow run's report wakes it" },
+};
+
+/** waits.rs::wait_entry: the trigger and its headline, the time since it was armed pinned right. */
+function triggerRow(t: Trigger): Row {
+  const { glyph, title } = TRIGGER[t.kind];
+  const armed = t.ageSec < 60 ? '<1m' : age(t.ageSec);
+  return pin(
+    [blank(4), seg(glyph, { fg: tone.meta, title }), blank(1), seg(t.kind, { fg: tone.body, title }), sep(), seg(headline(t), { fg: tone.body, title })],
+    [seg(hourFace(t.ageSec) + ' ' + armed.padStart(3), { fg: tone.muted, title: 'Armed ' + armed + ' ago' })],
+    CONTENT,
+  );
+}
+
+/** bookings.rs::booking_entry: a waiting booking and when it fires; a fired one is its live agent, with its runtime. */
+function bookingRows(b: Booking, tick: number): Row[] {
+  if (!b.live) {
+    const title = 'Booked: launches ' + b.profile + ' once at ' + b.at;
+    return [
+      [blank(4), seg(G.booked, { fg: tone.muted, title }), blank(1), seg(b.profile, { fg: tone.body, title }), sep(), seg(b.task, { fg: tone.muted, title })],
+      [blank(6), seg('once at ' + b.at, { fg: tone.muted, title })],
+    ];
+  }
+  const { role, runtimeSec } = b.live;
+  return [
+    pin(
+      [blank(4), seg(head(role, tick), { fg: NATURAL[role] ?? tone.body, title: ROLE_TITLE[role] }), blank(1), seg(b.profile, { fg: tone.body }), sep(), seg(b.task, { fg: tone.body })],
+      [seg(runtime(runtimeSec).padStart(5), { fg: tone.muted, title: 'Launched ' + runtime(runtimeSec) + ' ago' })],
+      CONTENT,
+    ),
+  ];
 }
 
 function entry(e: Entry, tick: number, shape: 'subagent' | 'peer'): Row[] {

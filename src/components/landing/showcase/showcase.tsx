@@ -9,9 +9,10 @@ import { composeRoom, ROOM_COLS, ROOM_ROWS, TICK_MS } from './room.ts';
 import { livingCards } from './scenes/living-cards.ts';
 import { mixedCrew } from './scenes/mixed-crew.ts';
 import { teams } from './scenes/teams.ts';
+import { workflows } from './scenes/workflows.ts';
 import { SIDEBAR_COLS } from './sidebar.ts';
 
-const SCENES = [teams, mixedCrew, livingCards];
+const SCENES = [teams, mixedCrew, livingCards, workflows];
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
