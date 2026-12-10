@@ -5,7 +5,7 @@ import type { WindowPane } from './pane.ts';
 // scene sets facts (tokens, ages, roles), never colours or glyphs.
 
 /** The card head: RimZ's lead role (labels/glyphs.rs::agent_role). */
-export type Role = 'working' | 'thinking' | 'delegating' | 'compacting' | 'asking' | 'sleeping' | 'idle' | 'done';
+export type Role = 'working' | 'thinking' | 'delegating' | 'compacting' | 'asking' | 'paused' | 'sleeping' | 'idle' | 'done';
 
 export type Context =
   /** A real reading of the latest call; cache reads are the rest of `tokens`. */
@@ -61,6 +61,8 @@ export type Card = {
   description: string;
   /** The description is a wait label. */
   waiting?: boolean;
+  /** While paused: the provider's error, which stands in for the description. */
+  error?: string;
   context: Context;
   /** Session cache-hit percent. */
   hit: number;
@@ -121,7 +123,8 @@ export type Budget = {
   label: string;
   remaining: number;
   windowSec: number;
-  resetSec: number;
+  /** Absent before the window's clock starts: it reads full, with no countdown (store/snapshot/view/budget.rs::window_reading). */
+  resetSec?: number;
   /** A scoped limit inside this window, drawn as a tick at its own percent left. */
   tick?: { label: string; remaining: number };
 };
@@ -172,5 +175,7 @@ export type World = {
   selection: string;
   /** When the scene last moved the selection: a visitor's later pick outranks it. */
   selectionAt: number;
+  /** A rail tab the scene clicks, and when: it holds like a visitor's tab pick. */
+  provider?: { kind: Kind; at: number };
   windows: Window[];
 };

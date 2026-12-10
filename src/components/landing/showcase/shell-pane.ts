@@ -1,9 +1,10 @@
-import { blank, cells, fit, rowWidth, seg, wrap, type Row } from './cells.ts';
-import { brand, tone, type Kind } from './palette.ts';
+import { blank, cells, countdown, fit, rowWidth, seg, wrap, type Row } from './cells.ts';
+import { brand, budgetTone, tone, type Kind } from './palette.ts';
 
 // A plain shell in a layout's `term` cell: commands the user typed and what
 // RimZ printed back, top-anchored and scrolling like a terminal. RimZ's own
-// output follows cli/workflow_view/render.rs and cli/loop_cmd/list_render.rs.
+// output follows cli/workflow_view/render.rs, cli/loop_cmd/list_render.rs and
+// cli/accounts/report.rs.
 
 /** One step of a run as `rimz workflow show` lists it: done, or open with its agent mid-turn. */
 type RunStep = {
@@ -39,11 +40,31 @@ export type LoopList = {
   wakeUps: number;
 };
 
+/** A window as `rimz accounts` reads it; no `resetSec` before its clock starts. */
+type Reading = { remaining: number; windowSec: number; resetSec?: number };
+
+export type Login = {
+  /** `next`: the account the next launch from here uses (●); `new`: the default for new rooms (○). */
+  marker?: 'next' | 'new';
+  name: string;
+  label?: string;
+  plan: string;
+  /** By window label: its reading, or `no limit` for a window the provider lifted. */
+  windows: Record<string, Reading | 'no limit'>;
+  extra?: string;
+  credits?: string;
+  agents: number;
+};
+
+/** One provider's block: the heading (product, version, the week's spend), then a row per login. */
+export type AccountBlock = { kind: Kind; product: string; version: string; spend: string; logins: Login[] };
+
 type ShellLine =
   | { kind: 'command'; text: string }
   | { kind: 'text'; text: string }
   | { kind: 'run'; run: WorkflowRun }
-  | { kind: 'loops'; list: LoopList };
+  | { kind: 'loops'; list: LoopList }
+  | { kind: 'accounts'; blocks: AccountBlock[] };
 
 export type ShellPane = { kind: 'shell'; title: string; lines: ShellLine[] };
 
@@ -98,11 +119,11 @@ function runRows(run: WorkflowRun, width: number): Row[] {
   ];
 }
 
-/** render/mod.rs::Table: two-cell indent and gaps, each column as wide as its widest cell. */
-function table(heads: string[], rows: Row[][]): Row[] {
+/** render/mod.rs::Table: an indent, two-cell gaps, each column as wide as its widest cell. */
+function table(heads: string[], rows: Row[][], indent = 2): Row[] {
   const widths = heads.map((h, i) => Math.max(cells(h), ...rows.map((r) => rowWidth(r[i]))));
   const line = (row: Row[]): Row =>
-    row.flatMap((cell, i) => [blank(2), ...(i < row.length - 1 ? fit(cell, widths[i]) : cell)]);
+    row.flatMap((cell, i) => [blank(i ? 2 : indent), ...(i < row.length - 1 ? fit(cell, widths[i]) : cell)]);
   return [line(heads.map((h) => [header(h)])), ...rows.map(line)];
 }
 
@@ -136,6 +157,74 @@ function loopRows(list: LoopList, width: number): Row[] {
   ];
 }
 
+/** render/mod.rs::window_pace: used share over elapsed share, a dash in the window's first twentieth, none before it starts or once spent. */
+function pace(r: Reading): string | undefined {
+  if (r.resetSec === undefined || r.remaining <= 0) return undefined;
+  const elapsed = Math.min(1, (r.windowSec - r.resetSec) / r.windowSec);
+  if (elapsed <= 0) return undefined;
+  if (elapsed < 0.05) return '–';
+  const ratio = Math.round(((100 - r.remaining) / 100 / elapsed) * 10) / 10;
+  return ratio >= 10 ? '>10x' : ratio.toFixed(1) + 'x';
+}
+
+/** render/mod.rs::window_cells: percents and countdowns right-aligned down the column, then the pace. */
+function windowColumn(readings: (Reading | 'no limit' | undefined)[]): Row[] {
+  const known = readings.filter((r): r is Reading => typeof r === 'object');
+  const clock = (r: Reading) => (r.resetSec === undefined ? 'ready' : countdown(r.resetSec));
+  const percent = Math.max(...known.map((r) => cells(Math.round(r.remaining) + '%')));
+  const reset = Math.max(...known.map((r) => cells(clock(r))));
+  return readings.map((r): Row => {
+    if (r === undefined) return [seg('–', { fg: tone.faint })];
+    if (r === 'no limit') return [plain('no limit')];
+    const left = Math.round(r.remaining);
+    const p = pace(r);
+    return [
+      seg((left + '%').padStart(percent), { fg: budgetTone(left) }),
+      plain(' · ' + clock(r).padStart(reset)),
+      ...(p ? [plain(' · '), seg(p, { fg: p === '–' ? tone.faint : tone.fg })] : []),
+    ];
+  });
+}
+
+/** report.rs::write_comparison per provider, then account_marker_legend. Optional columns show when a login fills them. */
+function accountRows(blocks: AccountBlock[]): Row[] {
+  const mark = { next: seg('●', { fg: tone.accent }), new: seg('○', { fg: tone.muted }) };
+  const rows = blocks.flatMap((b, i): Row[] => {
+    const windows = [...new Set(b.logins.flatMap((l) => Object.keys(l.windows)))];
+    const columns = windows.map((label) => windowColumn(b.logins.map((l) => l.windows[label])));
+    const has = (key: 'label' | 'extra' | 'credits') => b.logins.some((l) => l[key]);
+    const heads = [
+      '',
+      'NAME',
+      ...(has('label') ? ['LABEL'] : []),
+      'PLAN',
+      ...windows.map((w) => w + ' LEFT'),
+      ...(has('extra') ? ['EXTRA LEFT'] : []),
+      ...(has('credits') ? ['RESET CREDITS'] : []),
+      'AGENTS',
+    ];
+    const logins = b.logins.map((l, r): Row[] => [
+      [l.marker ? mark[l.marker] : blank(1)],
+      [plain(l.name)],
+      ...(has('label') ? [[plain(l.label ?? '')]] : []),
+      [plain(l.plan)],
+      ...columns.map((c) => c[r]),
+      ...(has('extra') ? [[plain(l.extra ?? '–')]] : []),
+      ...(has('credits') ? [[plain(l.credits ?? '-')]] : []),
+      [plain(l.agents ? String(l.agents) : '-')],
+    ]);
+    const heading: Row = [seg(b.product, { fg: brand[b.kind], bold: true }), plain(' · ' + b.version + ' · ' + b.spend)];
+    return [...(i ? [[]] : []), heading, ...table(heads, logins, 0)];
+  });
+  const markers = new Set(blocks.flatMap((b) => b.logins.map((l) => l.marker)));
+  const legend: Row = [
+    ...(markers.has('next') ? [mark.next, plain(' next launch from here (this room)')] : []),
+    ...(markers.has('next') && markers.has('new') ? [blank(3)] : []),
+    ...(markers.has('new') ? [mark.new, plain(' new rooms')] : []),
+  ];
+  return legend.length ? [...rows, [], legend] : rows;
+}
+
 function lineRows(line: ShellLine, width: number): Row[] {
   switch (line.kind) {
     case 'command':
@@ -146,6 +235,8 @@ function lineRows(line: ShellLine, width: number): Row[] {
       return runRows(line.run, width);
     case 'loops':
       return loopRows(line.list, width);
+    case 'accounts':
+      return accountRows(line.blocks);
   }
 }
 

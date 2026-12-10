@@ -115,3 +115,10 @@ export function fit(row: Row, width: number): Row {
   const w = rowWidth(out);
   return w < width ? [...out, blank(width - w)] : out;
 }
+
+/** theme/fmt.rs::reset_countdown: {D}d{HH}h from a day, else {H}h{MM}m. */
+export function countdown(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  if (s >= 86400) return Math.floor(s / 86400) + 'd' + String(Math.floor((s % 86400) / 3600)).padStart(2, '0') + 'h';
+  return Math.floor(s / 3600) + 'h' + String(Math.floor((s % 3600) / 60)).padStart(2, '0') + 'm';
+}

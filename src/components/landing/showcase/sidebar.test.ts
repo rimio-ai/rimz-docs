@@ -7,6 +7,7 @@ import { FRAMES, G, HOUR_FACES } from './glyphs.ts';
 import { brand, type Kind } from './palette.ts';
 import { composePane } from './pane.ts';
 import { composeRoom, ROOM_COLS, ROOM_ROWS, windowRects } from './room.ts';
+import { limits } from './scenes/limits.ts';
 import { livingCards } from './scenes/living-cards.ts';
 import { mixedCrew } from './scenes/mixed-crew.ts';
 import { teams } from './scenes/teams.ts';
@@ -16,7 +17,7 @@ import type { World } from './world.ts';
 
 const text = (row: Row) => row.map((s) => s.text).join('');
 
-const SCENES = [teams, mixedCrew, livingCards, workflows];
+const SCENES = [teams, mixedCrew, livingCards, workflows, limits];
 
 test('every open pane starts with history at t=0 and at the key frame, not an empty top', () => {
   for (const scene of SCENES) {
@@ -376,4 +377,119 @@ test('the shell pane prints rimz workflow show and rimz loop list in their own c
   );
   const typing = flowAt(6_500).shell;
   assert.equal(typing.findLastIndex((l) => l.trim() !== ''), typing.findIndex((l) => l.startsWith('$ rimz loop list')), 'no prompt while the command runs');
+});
+
+const limitsAt = (t: number) => {
+  const w = worldAt(limits, t);
+  const room = composeRoom(w, { t, selection: w.selection }).rows.map(text);
+  const { rects } = windowRects(w, 'coder');
+  const pane = (id: string) => {
+    const r = rects.find((x) => x.id === id)!;
+    return room.slice(r.y, r.y + r.h).map((l) => [...l].slice(SIDEBAR_COLS + r.x, SIDEBAR_COLS + r.x + r.w).join(''));
+  };
+  const { rows, hits } = composeSidebar(w, { height: ROOM_ROWS - 1, selection: w.selection, tick: 0 });
+  const sidebar = rows.map(text);
+  const card = (id: string) => {
+    const { top, height } = hits.cards.find((h) => h.id === id)!;
+    return sidebar.slice(top, top + height);
+  };
+  const bar = (label: string) => {
+    const row = rows.find((r) => r.some((s) => s.text === label.padEnd(3)))!;
+    const drawn = row.find((s) => s.pixel?.kind === 'budget')!.pixel!;
+    return { text: text(row), spec: drawn.kind === 'budget' ? drawn.spec : undefined! };
+  };
+  return { w, coder: pane('coder'), shell: pane('shell'), sidebar, card, bar, tabs: hits.tabs };
+};
+
+test('Limits: the 5h runs dry, the coder parks, a credit refills the windows, and RimZ types continue after the deadline', () => {
+  const first = (from: number, pred: (s: ReturnType<typeof limitsAt>) => boolean) => {
+    for (let t = from; t <= limits.durationMs; t += 100) if (pred(limitsAt(t))) return t;
+    assert.fail('never');
+  };
+  const paused = (s: ReturnType<typeof limitsAt>) => s.card('coder')[0].includes(G.paused + ' coder · ');
+  const start = limitsAt(0);
+  assert.equal(start.bar('5h').spec.remaining, 6);
+  assert.ok(start.bar('5h').text.includes(G.reset + '  0h15m'), start.bar('5h').text);
+  assert.ok(start.sidebar.some((l) => l.includes(G.autoCredit + ' 2 · 18h')), 'two credits, the nearest out within a day of the 5h reset');
+
+  const dry = first(0, (s) => s.bar('5h').spec.remaining === 0);
+  const parked = first(0, paused);
+  const redeemed = first(0, (s) => s.sidebar.some((l) => l.includes(G.autoCredit + ' 1 · 6d')));
+  const typed = first(0, (s) => s.coder.some((l) => l.startsWith('❯ continue ')));
+  const resumed = first(parked, (s) => !paused(s));
+  assert.ok(0 < dry && dry <= parked && parked < redeemed && redeemed < typed && typed <= resumed, [dry, parked, redeemed, typed, resumed].join(' '));
+
+  const park = limitsAt(parked);
+  assert.match(park.card('coder')[1], /^▌  You've hit your usage limit +▐$/);
+  assert.ok(park.sidebar.some((l) => l.includes(G.paused + ' 1')), 'the cockpit counts the parked agent');
+  assert.ok(park.coder.some((l) => l.includes("You've hit your usage limit")));
+
+  const refill = limitsAt(redeemed);
+  assert.deepEqual(refill.coder, limitsAt(redeemed - 100).coder, 'the redeem types nothing into the pane');
+  assert.equal(refill.bar('5h').spec.remaining, 100);
+  assert.ok(refill.bar('5h').text.includes(G.reset), 'the refilled 5h keeps its countdown');
+  assert.equal(refill.bar('7d').spec.remaining, 100);
+  assert.deepEqual(refill.bar('7d').spec.ticks?.map((t) => t.remaining), [42], 'the Fable cap is not refilled');
+
+  const waiting = limitsAt(typed - 100);
+  assert.ok(paused(waiting), 'parked until RimZ types');
+  assert.ok(!waiting.bar('5h').text.includes(G.reset), 'past its reset, the 5h reads full with no countdown until it starts again');
+  const prompt = limitsAt(typed).coder;
+  assert.ok(!prompt.some((l) => l.includes('Type: ')), 'a bare continue, no envelope');
+});
+
+test('Limits: the scene steps the dashboard through every provider while W: and M: hold', () => {
+  const views = [8_500, 9_500, 12_500, 15_500, 18_500].map(limitsAt);
+  assert.deepEqual(views.map((v) => v.tabs.find((h) => h.shown)?.kind), ['claude', 'codex', 'antigravity', 'pi', 'claude']);
+  const shows = (i: number, s: string) => assert.ok(views[i].sidebar.some((l) => l.includes(s)), s);
+  shows(0, 'Claude Max');
+  shows(1, 'ChatGPT Pro 200');
+  shows(2, 'Google AI Ultra');
+  shows(3, 'OpenAI API Key');
+  shows(3, '$312');
+  shows(4, 'Claude Max');
+  const windows = (i: number) => views[i].sidebar.filter((l) => /^ +(5h|7d) /.test(l)).map((l) => l.trim().slice(0, 2));
+  assert.deepEqual(windows(1), ['7d'], 'Codex Pro draws its 7d window alone');
+  assert.deepEqual(windows(2), ['5h', '7d']);
+  const totals = views.map((v) => v.sidebar.filter((l) => /^ +[WM]: /.test(l)));
+  totals.forEach((t) => assert.deepEqual(t, totals[0]));
+  assert.equal(totals[0].length, 2);
+  // The scene's click holds like a visitor's (render/mod.rs::dashboard_pick): a pick on another provider's agent ends it.
+  const onPi = worldAt(limits, 15_500);
+  const shownFor = (selection: string) => composeSidebar(onPi, { height: ROOM_ROWS - 1, selection, tick: 0 }).hits.tabs.find((h) => h.shown)?.kind;
+  assert.equal(shownFor('steward'), 'pi');
+  assert.equal(shownFor('tester'), 'codex');
+});
+
+test('Limits: the shell shows the redeem in rimz stats --assists and every login in rimz accounts', () => {
+  const lines = limitsAt(limits.keyFrameMs).shell.map((l) => l.trimEnd());
+  const assists = lines.indexOf('$ rimz stats --assists -n 1');
+  assert.equal(lines[assists + 1], 'assists (all retained) — Auto-continue: 1 (after 0.4h parked) · Auto-compact: 1 · Auto-redeem: 1 (1 reset)');
+  // A Claude credit that dies within a day of the spent window's reset is spent at level gain (auto_redeem.rs::redeem_verdict).
+  assert.ok(lines[assists + 2].startsWith('2026-12-10 14:18 ↻ claude@work credit — doomed credit → budget reset ✓ · request '), lines[assists + 2]);
+  assert.ok(lines.slice(assists + 2, assists + 4).join(' ').includes(' · 2 credits · expiry 2026-12-11 09:00 · natural reset 2026-12-10 14:27 · '));
+  assert.ok(lines.includes('… 2 older assists; rimz stats --assists -n 0 for all'));
+  const accounts = lines.lastIndexOf('$ rimz accounts');
+  assert.ok(accounts > assists);
+  assert.deepEqual(lines.slice(accounts + 1), [
+    'Claude · v2.1.341 · $1,284.50 spent in 7d (shared by default, work)',
+    '   NAME     LABEL  PLAN        5h LEFT       7d LEFT              Fable LEFT          EXTRA LEFT  RESET CREDITS  AGENTS',
+    '○  default         Claude Pro  100% · ready   71% · 2d08h · 0.4x  –                   off         -              -',
+    '●  work     w      Claude Max  100% · ready  100% · 3d03h · 0.0x  42% · 3d03h · 1.1x  off         1 · exp 6d05h  2',
+    '',
+    'Codex · v0.175.0 · $412.30 spent in 7d',
+    '   NAME     PLAN             5h LEFT   7d LEFT             EXTRA LEFT  RESET CREDITS     AGENTS',
+    '   default  ChatGPT Pro 200  no limit  71% · 4d06h · 0.7x  off         3 · 1 exp 23d04h  1',
+    '',
+    'Antigravity · v1.5.28 · $148.60 spent in 7d',
+    '   NAME     PLAN             5h LEFT             7d LEFT             AGENTS',
+    '   default  Google AI Ultra  74% · 2h12m · 0.5x  66% · 5d01h · 1.2x  -',
+    '',
+    'Pi · v1.9.0 · $61.20 spent in 7d',
+    '   NAME     PLAN            EXTRA LEFT    AGENTS',
+    '   default  OpenAI API Key  $188.00 used  -',
+    '',
+    '● next launch from here (this room)   ○ new rooms',
+    '$',
+  ]);
 });

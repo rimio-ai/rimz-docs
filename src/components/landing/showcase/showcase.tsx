@@ -6,13 +6,14 @@ import { CellGrid } from './cell-grid.tsx';
 import { worldAt } from './engine.ts';
 import type { Kind } from './palette.ts';
 import { composeRoom, ROOM_COLS, ROOM_ROWS, TICK_MS } from './room.ts';
+import { limits } from './scenes/limits.ts';
 import { livingCards } from './scenes/living-cards.ts';
 import { mixedCrew } from './scenes/mixed-crew.ts';
 import { teams } from './scenes/teams.ts';
 import { workflows } from './scenes/workflows.ts';
 import { SIDEBAR_COLS } from './sidebar.ts';
 
-const SCENES = [teams, mixedCrew, livingCards, workflows];
+const SCENES = [teams, mixedCrew, livingCards, workflows, limits];
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
@@ -105,9 +106,14 @@ export function Showcase() {
   const selection = pick && pick.run === play.run && pick.at >= world.selectionAt ? pick.id : world.selection;
   const kindOf = (id: string) => world.groups.flatMap((g) => g.cards).find((c) => c.id === id)?.kind;
   const selectedKind = kindOf(selection);
-  // A provider pick holds until the selection moves to another provider's agent (render/mod.rs::dashboard_pick).
+  // A provider pick holds until the selection moves to another provider's agent (render/mod.rs::dashboard_pick)
+  // or the scene clicks a tab itself.
   const provider =
-    providerPick && providerPick.run === play.run && providerPick.at >= world.selectionAt && providerPick.from === selectedKind
+    providerPick &&
+    providerPick.run === play.run &&
+    providerPick.at >= world.selectionAt &&
+    providerPick.at >= (world.provider?.at ?? 0) &&
+    providerPick.from === selectedKind
       ? providerPick.kind
       : undefined;
   const clock = reduced ? scene.keyFrameMs : play.t;
@@ -137,7 +143,7 @@ export function Showcase() {
   // The room's buttons in reading order: the cards top to bottom, then the provider tabs.
   const keys = [
     ...hits.cards.map((h) => ({ key: 'card:' + h.id, label: h.label, pressed: h.id === selection, pick: () => pickCard(h.id), box: { top: h.top, left: 0, width: SIDEBAR_COLS, height: h.height } })),
-    ...hits.tabs.map((h) => ({ key: 'tab:' + h.kind, label: h.label, pressed: h.kind === (provider ?? selectedKind), pick: () => pickProvider(h.kind), box: { top: h.top, left: h.left, width: h.width, height: 1 } })),
+    ...hits.tabs.map((h) => ({ key: 'tab:' + h.kind, label: h.label, pressed: h.shown, pick: () => pickProvider(h.kind), box: { top: h.top, left: h.left, width: h.width, height: 1 } })),
   ];
   const stop = keys.find((k) => k.key === roving) ?? keys.find((k) => k.pressed) ?? keys[0];
   const onKeysKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {

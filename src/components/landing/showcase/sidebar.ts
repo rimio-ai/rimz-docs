@@ -1,4 +1,4 @@
-import { blank, cells, fit, pin, rowWidth, seg, type Row, type Segment } from './cells.ts';
+import { blank, cells, countdown, fit, pin, rowWidth, seg, type Row, type Segment } from './cells.ts';
 import { FRAMES, G, HOUR_FACES } from './glyphs.ts';
 import { blend, brand, budgetTone, contextHeat, heatTone, lift, tone, type Kind } from './palette.ts';
 import type { Block, Booking, Budget, Cache, Card, Entry, Group, Pipeline, Provider, Role, Strip, Tokens, Totals, Trigger, World } from './world.ts';
@@ -20,23 +20,28 @@ const BUDGET_CELLS = 29;
 /** Clickable places in the sidebar, each named in plain words: a card's rows, and a provider tab's cells. */
 export type Hits = {
   cards: { id: string; top: number; height: number; label: string }[];
-  tabs: { kind: Kind; top: number; left: number; width: number; label: string }[];
+  /** `shown`: the tab whose provider the dashboard shows. */
+  tabs: { kind: Kind; top: number; left: number; width: number; label: string; shown: boolean }[];
 };
 
 /**
  * `provider` is a visitor's pick on the tab rail; without one the dashboard
- * shows the selected agent's provider, which also leads the rail
- * (render/mod.rs::dashboard_lead, sections/provider.rs::rail_order).
+ * shows the scene's own tab click while the selection stays on that
+ * provider's agents (render/mod.rs::dashboard_pick), else the selected
+ * agent's provider, which also leads the rail (render/mod.rs::dashboard_lead,
+ * sections/provider.rs::rail_order).
  */
 export function composeSidebar(
   world: World,
   { height, selection, tick, provider }: { height: number; selection: string; tick: number; provider?: Kind },
 ): { rows: Row[]; hits: Hits } {
   const cards = world.groups.flatMap((g) => g.cards);
-  const lead = world.providers.find((p) => p.kind === cards.find((c) => c.id === selection)?.kind) ?? world.providers[0];
+  const kindOf = (id: string) => cards.find((c) => c.id === id)?.kind;
+  const lead = world.providers.find((p) => p.kind === kindOf(selection)) ?? world.providers[0];
   const rail = [lead, ...world.providers.filter((p) => p !== lead)];
   const top = cockpit(world).map((r) => framed(r, 'none'));
-  const dash = dashboard(world, rail, provider ?? lead.kind);
+  const clicked = world.provider && world.provider.at >= world.selectionAt && kindOf(selection) === kindOf(world.selection) ? world.provider.kind : undefined;
+  const dash = dashboard(world, rail, provider ?? clicked ?? lead.kind);
   const bottom = dash.rows.map((r) => framed(r, 'none'));
   const viewport = height - top.length - bottom.length;
   const body: Row[] = [];
@@ -142,13 +147,6 @@ function age(sec: number): string {
   return Math.min(99, Math.floor(sec / 86400)) + 'd';
 }
 
-/** reset_countdown: {D}d{HH}h from a day, else {H}h{MM}m. */
-function countdown(sec: number): string {
-  const s = Math.max(0, Math.floor(sec));
-  if (s >= 86400) return Math.floor(s / 86400) + 'd' + String(Math.floor((s % 86400) / 3600)).padStart(2, '0') + 'h';
-  return Math.floor(s / 3600) + 'h' + String(Math.floor((s % 3600) / 60)).padStart(2, '0') + 'm';
-}
-
 /** theme/fmt.rs::run_duration: one unit under an hour, then hours and minutes, then days and hours. */
 function runDuration(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
@@ -218,7 +216,7 @@ function cockpit(world: World): Row[] {
 type Bucket = 'ask' | 'failed' | 'paused' | 'done' | 'working' | 'sleeping' | 'idle';
 
 const bucketOf = (role: Role): Bucket =>
-  role === 'asking' ? 'ask' : role === 'sleeping' ? 'sleeping' : role === 'idle' ? 'idle' : role === 'done' ? 'done' : 'working';
+  role === 'asking' ? 'ask' : role === 'paused' ? 'paused' : role === 'sleeping' ? 'sleeping' : role === 'idle' ? 'idle' : role === 'done' ? 'done' : 'working';
 
 /** labels/meters.rs::token_breakdown_spans: total, then input, output and cache reads. */
 function tokenSpans(t: Tokens, when: string): Row {
@@ -313,6 +311,7 @@ const NATURAL: Partial<Record<Role, string>> = {
   delegating: tone.clay,
   compacting: tone.meta,
   asking: tone.warn,
+  paused: tone.cool,
   sleeping: tone.cool,
   done: tone.good,
 };
@@ -323,6 +322,7 @@ const ROLE_TITLE: Record<Role, string> = {
   delegating: 'Delegating: its subagents or waits hold the turn',
   compacting: 'Compacting its context',
   asking: 'Waiting on you: it asked a question',
+  paused: 'Paused: its provider stopped it on a limit',
   sleeping: 'Sleeping: a wait will wake it',
   idle: 'Idle',
   done: 'Done',
@@ -334,6 +334,7 @@ const ROLE_WORD: Record<Role, string> = {
   delegating: 'delegating',
   compacting: 'compacting',
   asking: 'waiting on you',
+  paused: 'paused',
   sleeping: 'sleeping',
   idle: 'idle',
   done: 'done',
@@ -352,6 +353,7 @@ function waitLabel(t: Trigger): string {
 
 /** row.rs::AgentCard::description: a card at rest on a wait says what wakes it. */
 function describe(card: Card): { text: string; waiting: boolean } {
+  if (card.role === 'paused' && card.error) return { text: card.error, waiting: true };
   const wait = card.role === 'sleeping' || card.role === 'delegating' ? card.triggers?.[0] : undefined;
   return wait ? { text: waitLabel(wait), waiting: true } : { text: card.description, waiting: !!card.waiting };
 }
@@ -360,6 +362,7 @@ function head(role: Role, tick: number): string {
   if (role === 'idle') return G.idle;
   if (role === 'done') return G.done;
   if (role === 'asking') return G.ask;
+  if (role === 'paused') return G.paused;
   if (role === 'sleeping') return G.sleeping;
   const frames = [...FRAMES[role]];
   return frames[tick % frames.length];
@@ -393,7 +396,8 @@ function identity(card: Card, selected: boolean, tick: number): Row {
 function description(card: Card, selected: boolean): Row {
   const { text, waiting } = describe(card);
   const fg = waiting || !selected ? tone.body : tone.fg;
-  const left = [blank(2), seg(text, { fg, italic: waiting, title: waiting ? 'What it waits on' : 'What it is doing' })];
+  const what = card.role === 'paused' ? "Its provider's error" : waiting ? 'What it waits on' : 'What it is doing';
+  const left = [blank(2), seg(text, { fg, italic: waiting, title: what })];
   if (!card.due) return left;
   const title = card.due + (card.due === 1 ? ' message' : ' messages') + ' queued for ' + card.handle + ', due now';
   return pin(left, [seg(G.due, { fg: tone.cool, title }), seg(' ' + card.due, { fg: tone.body, title }), blank(6)], CONTENT);
@@ -683,7 +687,7 @@ function dashboard(world: World, rail: Provider[], active: Kind): { rows: Row[];
       [],
       pin([], [seg('? for help', { fg: tone.faint })], CONTENT),
     ],
-    tabs: tabs.tabs.filter((t) => rail.find((p) => p.kind === t.kind)!.block).map((t) => ({ ...t, top: 1 })),
+    tabs: tabs.tabs.filter((t) => rail.find((p) => p.kind === t.kind)!.block).map((t) => ({ ...t, top: 1, shown: t.kind === active })),
   };
 }
 
@@ -774,16 +778,18 @@ function providerStats(b: Block): Row {
 }
 
 /** palette.rs::pace_tone: the reset marker warms when the window burns faster than it resets. */
-function paceTone(b: Budget): string {
-  const elapsed = Math.min(1, Math.max(0, (b.windowSec - b.resetSec) / b.windowSec));
+function paceTone(b: Budget, resetSec: number): string {
+  const elapsed = Math.min(1, Math.max(0, (b.windowSec - resetSec) / b.windowSec));
   const pace = Math.round((100 - b.remaining) / Math.max(elapsed, 0.05));
   if (pace > 100) return heatTone(1 / 3 + (2 / 3) * Math.min(1, (pace - 100) / 100));
   if (elapsed >= 0.4 && pace < 67) return blend(tone.body, tone.good, Math.min(1, (67 - pace) / 34));
   return tone.body;
 }
 
+/** provider.rs::metered_bar_row: a window whose clock has not started leaves the reset slot blank. */
 function budgetRow(b: Budget): Row {
-  let title = b.label + ' window: ' + Math.round(b.remaining) + '% left, resets in ' + countdown(b.resetSec);
+  const reset = b.resetSec;
+  let title = b.label + ' window: ' + Math.round(b.remaining) + '% left' + (reset === undefined ? '; its clock starts with the next request' : ', resets in ' + countdown(reset));
   if (b.tick) title += '; ' + b.tick.label + ' limit: ' + Math.round(b.tick.remaining) + '% left';
   const ticks = b.tick ? [{ remaining: b.tick.remaining, color: budgetTone(b.tick.remaining) }] : [];
   return [
@@ -794,8 +800,12 @@ function budgetRow(b: Budget): Row {
       pixel: { kind: 'budget', spec: { cells: BUDGET_CELLS, remaining: b.remaining, fill: budgetTone(b.remaining), ticks } },
     }),
     blank(1),
-    seg(G.reset, { fg: paceTone(b), title: 'Resets in ' + countdown(b.resetSec) + '; the marker warms when usage outpaces the window' }),
-    seg(' ' + countdown(b.resetSec).padStart(6), { fg: tone.body, title }),
+    ...(reset === undefined
+      ? [blank(8)]
+      : [
+          seg(G.reset, { fg: paceTone(b, reset), title: 'Resets in ' + countdown(reset) + '; the marker warms when usage outpaces the window' }),
+          seg(' ' + countdown(reset).padStart(6), { fg: tone.body, title }),
+        ]),
   ];
 }
 
