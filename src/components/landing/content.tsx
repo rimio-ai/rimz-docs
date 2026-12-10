@@ -34,48 +34,47 @@ export const gallery: Array<{
   },
 ];
 
-/** Numbered capability rows; `widget` picks the small live readout beside each. */
+/** Numbered capability rows; `scene` is the id of the showcase scene that shows one, where a scene does. */
 export const capabilities: Array<{
   n: string;
   title: string;
   body: string;
   href: string;
-  widget: 'cockpit' | 'team' | 'message' | 'loop' | 'remote';
+  scene?: string;
 }> = [
   {
     n: '01',
     title: 'Your attention goes where it is needed.',
     body: 'Every agent gets a live card: state, task, model and effort, context health, and what it has spent. The cockpit line counts the fleet, the column comes pre-sorted, and one click opens the pane that is waiting.',
     href: '/docs/agents/sidebar/',
-    widget: 'cockpit',
+    scene: 'living-cards',
   },
   {
     n: '02',
     title: 'Teams that mix models.',
     body: 'A planner on one model, a coder on another, and a reviewer that never saw the plan. A staged team keeps its board in the worktree and hands each stage to the next role, so a crash or a compaction does not lose the run.',
     href: '/docs/harness/teams/',
-    widget: 'team',
+    scene: 'teams',
   },
   {
     n: '03',
     title: 'Messages that land.',
     body: 'Every agent answers to a handle. A message is a durable record: it waits for the end of the turn, cuts into the live turn, or arrives on a schedule. Agents talk to each other with the same command.',
     href: '/docs/harness/messaging/',
-    widget: 'message',
+    scene: 'mixed-crew',
   },
   {
     n: '04',
     title: 'It keeps running while you sleep.',
     body: 'Loops fire on a clock, on a signal, or when a check passes. An agent paused by a rate limit picks up again when the window resets, and dollar budgets cap a turn, an agent, the room, or an account.',
     href: '/docs/harness/loops/',
-    widget: 'loop',
+    scene: 'workflows',
   },
   {
     n: '05',
     title: 'Pick it up from anywhere.',
     body: 'Close the laptop and reconnect over SSH or in a browser tab; every agent is where you left it. When one asks a question, it reaches the official Claude and ChatGPT mobile apps, and your answer goes back into the session.',
     href: '/docs/agents/remote/',
-    widget: 'remote',
   },
 ];
 

@@ -106,132 +106,6 @@ function Chevron() {
   );
 }
 
-/** The little readout to the right of each capability row. */
-function Widget({ kind }: { kind: (typeof capabilities)[number]['widget'] }) {
-  switch (kind) {
-    case 'cockpit':
-      return (
-        <div className="w">
-          <div className="w-row">
-            <span>
-              <b className="k-yellow">? 1</b> <b className="mute">! 0</b> <b className="mute">‖ 0</b>{' '}
-              <b className="k-green">✓ 3</b>
-            </span>
-            <span>
-              <b className="k-orange">⢿ 4</b> <b className="k-violet">☾ 1</b>
-            </span>
-          </div>
-          <div className="w-row hl">
-            <span>
-              <b className="k-yellow blink">?</b> <b className="k-claude">claude</b>
-              <span className="mute"> · Fable 5</span>
-            </span>
-            <span className="k-yellow">needs you</span>
-          </div>
-          <div className="w-row">
-            <span>
-              <b className="k-orange">⢿</b> <b className="k-codex">coder</b>
-              <span className="mute"> · GPT 5.5</span>
-            </span>
-            <span className="k-green">$4.12</span>
-          </div>
-        </div>
-      );
-    case 'team':
-      return (
-        <div className="w">
-          <div className="w-row">
-            <span>
-              <b>forge</b>
-              <span className="mute">#feat-auth</span>
-            </span>
-            <span className="mute">
-              <b className="k-green">● ●</b> <b className="k-orange">◉</b> ○
-            </span>
-          </div>
-          <div className="w-row">
-            <span>
-              <b className="k-green">✓</b> <b className="k-claude">planner</b>
-            </span>
-            <span className="mute">Opus 4.8</span>
-          </div>
-          <div className="w-row">
-            <span>
-              <b className="k-orange">⢿</b> <b className="k-codex">coder</b>
-            </span>
-            <span className="mute">GPT 5.5</span>
-          </div>
-          <div className="w-row">
-            <span>
-              <b className="k-violet">☾</b> <b className="k-claude">reviewer</b>
-            </span>
-            <span className="mute">Fable 5</span>
-          </div>
-        </div>
-      );
-    case 'message':
-      return (
-        <div className="w">
-          <div className="w-row cmdline">
-            <span>
-              <span className="k-green">$</span> rimz message <span className="k-cyan">--steer</span> @codex{' '}
-              <span className="k-yellow">&quot;parser test first&quot;</span>
-            </span>
-          </div>
-          <div className="w-row">
-            <span className="mute">↧ delivered into the live turn</span>
-            <span className="k-green">✓</span>
-          </div>
-          <div className="w-row">
-            <span className="mute">@coder → @reviewer · at turn end</span>
-            <span className="mute">queued</span>
-          </div>
-        </div>
-      );
-    case 'loop':
-      return (
-        <div className="w">
-          <div className="w-row cmdline">
-            <span>
-              <span className="k-green">$</span> rimz loop add watchdog <span className="k-cyan">--every</span> 15m
-            </span>
-          </div>
-          <div className="w-row">
-            <span>
-              <span className="k-yellow">5h</span> <span className="budget">▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰</span>
-              <span className="mute">▱▱▱▱▱▱</span>
-            </span>
-            <span className="mute">↻ 1h47m</span>
-          </div>
-          <div className="w-row">
-            <span className="mute">room budget</span>
-            <span>
-              <span className="k-green">$38.20</span> <span className="mute">/ $50.00</span>
-            </span>
-          </div>
-        </div>
-      );
-    case 'remote':
-      return (
-        <div className="w">
-          <div className="w-row cmdline">
-            <span>
-              <span className="k-green">$</span> rimz remote connect dev
-            </span>
-          </div>
-          <div className="w-row">
-            <span className="mute">room rebuilt · 6 agents where you left them</span>
-            <span className="k-green">✓</span>
-          </div>
-          <div className="w-row">
-            <span className="mute">⇅ rc · asks forwarded to your phone</span>
-            <span className="k-green">on</span>
-          </div>
-        </div>
-      );
-  }
-}
-
 export default function HomePage() {
   const docsUrl = withBasePath(docsRoute + '/');
   const quickstartUrl = withBasePath(docsRoute + '/getting-started/quickstart/');
@@ -360,12 +234,16 @@ export default function HomePage() {
                 <div className="cap-text">
                   <h3>{cap.title}</h3>
                   <p>{cap.body}</p>
-                  <Link className="more" href={withBasePath(cap.href)}>
-                    Learn more <Chevron />
-                  </Link>
-                </div>
-                <div aria-hidden="true" className="cap-widget">
-                  <Widget kind={cap.widget} />
+                  <div className="cap-links">
+                    <Link className="more" href={withBasePath(cap.href)}>
+                      Learn more <Chevron />
+                    </Link>
+                    {cap.scene ? (
+                      <a className="more" href={'#showcase-' + cap.scene}>
+                        See it <Chevron />
+                      </a>
+                    ) : null}
+                  </div>
                 </div>
               </li>
             ))}

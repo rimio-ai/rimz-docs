@@ -135,9 +135,17 @@ export function Showcase() {
       dispatch({ pick: index });
       document.getElementById('showcase')!.scrollIntoView();
     };
+    // A link to the hash already in the URL fires no hashchange.
+    const reopen = (e: MouseEvent) => {
+      if ((e.target as Element).closest('a')?.hash === location.hash) open();
+    };
     open();
     addEventListener('hashchange', open);
-    return () => removeEventListener('hashchange', open);
+    document.addEventListener('click', reopen);
+    return () => {
+      removeEventListener('hashchange', open);
+      document.removeEventListener('click', reopen);
+    };
   }, []);
 
   const scene = SCENES[play.index];
