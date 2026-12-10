@@ -5,6 +5,7 @@
     "cli",
     "definitions",
     "agent-support",
-    "agent-plugins"
+    "agent-plugins",
+    "keymaps"
   ]
 }

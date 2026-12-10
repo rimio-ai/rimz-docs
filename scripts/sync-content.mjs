@@ -72,6 +72,7 @@ const mappings = [
   ['docs/guide/notifications.md', 'harness/notifications.mdx'],
   ['docs/guide/subagents.md', 'harness/subagents.mdx'],
   ['docs/guide/lsp.md', 'harness/lsp.mdx'],
+  ['docs/guide/workflows.md', 'harness/workflows.mdx'],
   // Customization
   ['docs/guide/configuration.md', 'customization/configuration.mdx'],
   ['docs/guide/theme.md', 'customization/theme.mdx'],
@@ -107,9 +108,19 @@ const mappings = [
   ['docs/reference/cli/hooks-trust.md', 'reference/cli/hooks-trust.mdx'],
   ['docs/reference/cli/maintenance.md', 'reference/cli/maintenance.mdx'],
   ['docs/reference/cli/paths.md', 'reference/cli/paths.mdx'],
+  ['docs/reference/cli/palette.md', 'reference/cli/palette.mdx'],
+  ['docs/reference/cli/shell.md', 'reference/cli/shell.mdx'],
+  ['docs/reference/cli/watch.md', 'reference/cli/watch.mdx'],
+  ['docs/reference/cli/sidebar.md', 'reference/cli/sidebar.mdx'],
+  ['docs/reference/cli/tab.md', 'reference/cli/tab.mdx'],
+  ['docs/reference/cli/workflow.md', 'reference/cli/workflow.mdx'],
+  ['docs/reference/cli/packs.md', 'reference/cli/packs.mdx'],
+  ['docs/reference/cli/notes.md', 'reference/cli/notes.mdx'],
+  ['docs/reference/cli/mcp.md', 'reference/cli/mcp.mdx', 'MCP CLI'],
   ['docs/reference/definitions.md', 'reference/definitions.mdx'],
   ['docs/reference/agent-support.md', 'reference/agent-support.mdx'],
   ['docs/reference/agent-plugins.md', 'reference/agent-plugins.mdx'],
+  ['docs/reference/keymaps.md', 'reference/keymaps.mdx'],
 ];
 
 const sourceScopes = ['docs/guide', 'docs/reference'];
