@@ -125,6 +125,10 @@ assert.ok(
   homeHtml.includes('One human.') && homeHtml.includes('The control room for coding agents'),
   'the homepage is missing the product heading',
 );
+assert.ok(
+  homeHtml.includes('tmux or Zellij you already use') && homeHtml.includes('rimz hooks uninstall'),
+  'the hero no longer says how RimZ plugs into your multiplexer and your agents',
+);
 for (const section of ['What it does', 'Everyday moves', 'id="install"']) {
   assert.ok(homeHtml.includes(section), `the homepage is missing the ${section} section`);
 }

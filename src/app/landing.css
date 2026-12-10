@@ -134,8 +134,8 @@
 }
 
 .landing h1 {
-  font-size: clamp(30px, 3vw, 40px);
-  line-height: 1.2;
+  font-size: clamp(34px, 4.45vw, 64px);
+  line-height: 1.08;
   letter-spacing: -0.035em;
 }
 
@@ -187,15 +187,6 @@
   background: var(--accent);
 }
 
-/* Text on a solid chip, line by line. */
-.landing .hl-text {
-  background: var(--bg-chip);
-  color: var(--ink);
-  padding: 2px 8px;
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-
 .landing .lede {
   margin: 28px 0 24px;
   max-width: 68ch;
@@ -210,6 +201,7 @@
 }
 
 .landing .lede code,
+.landing .hero-facts code,
 .landing .start-next code {
   font-family: var(--font-mono);
   font-size: 0.86em;
@@ -359,13 +351,13 @@
 /* ---- hero ---- */
 .landing .hero {
   position: relative;
-  padding: 72px 0 56px;
+  padding: 56px 0 40px;
   overflow: hidden;
 }
 
 .landing .hero-stage {
   position: relative;
-  height: 230px;
+  height: 96px;
 }
 
 .landing .hero-field {
@@ -373,7 +365,7 @@
   left: 50%;
   top: -24px;
   width: 100vw;
-  height: 400px;
+  height: calc(100% + 24px);
   transform: translateX(-50%);
   pointer-events: none;
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 72%, transparent);
@@ -385,10 +377,32 @@
 }
 
 .landing .hero-foot {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 46ch);
+  align-items: start;
+  gap: 28px 48px;
+}
+
+.landing .hero-side {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+}
+
+.landing .hero-facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--body);
+}
+
+.landing .hero-facts li {
+  padding-left: 12px;
+  border-left: 1px solid var(--line-strong);
 }
 
 .landing .hero-sub {
@@ -442,20 +456,15 @@
 
 @media (max-width: 860px) {
   .landing .hero {
-    padding-top: 64px;
+    padding-top: 40px;
   }
 
   .landing .hero-foot {
-    flex-direction: column;
-    align-items: flex-start;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .landing .hero-stage {
-    height: 180px;
-  }
-
-  .landing .hero-field {
-    height: 260px;
+    height: 72px;
   }
 
   .landing .hint-hover {
@@ -788,11 +797,19 @@
 }
 
 .landing .agents-sub a,
+.landing .hero-facts a,
 .landing .start-next a {
   color: var(--ink);
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.landing .agents-sub a:hover,
+.landing .hero-facts a:hover,
+.landing .start-next a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* ---- capabilities ---- */

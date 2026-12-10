@@ -236,6 +236,7 @@ export default function HomePage() {
   const docsUrl = withBasePath(docsRoute + '/');
   const quickstartUrl = withBasePath(docsRoute + '/getting-started/quickstart/');
   const agentSupportUrl = withBasePath(docsRoute + '/reference/agent-support/');
+  const securityUrl = withBasePath(docsRoute + '/help/security/');
   const releaseUrl = latestRelease
     ? productGitHubUrl + '/releases/tag/' + latestRelease.ref
     : productGitHubUrl + '/releases';
@@ -281,10 +282,8 @@ export default function HomePage() {
             <div className="hero-foot">
               <div>
                 <p className="hero-sub">
-                  <span className="hl-text">
-                    RimZ runs every agent in one terminal room, shows you which one needs you, and keeps the
-                    rest working.
-                  </span>
+                  RimZ runs your stock agent CLIs inside the tmux or Zellij you already use, shows you which agent
+                  needs you, and keeps the rest working.
                 </p>
                 <div className="btn-row">
                   <a className="btn btn-primary" href="#install">
@@ -295,15 +294,30 @@ export default function HomePage() {
                   </Link>
                 </div>
               </div>
-              {latestRelease ? (
-                <a className="badge" href={releaseUrl}>
-                  <span className="badge-tag">Latest</span>
-                  <span className="badge-main">{latestRelease.ref}</span>
-                  <span className="badge-side">
-                    Release notes <Chevron />
-                  </span>
-                </a>
-              ) : null}
+              <div className="hero-side">
+                <ul className="hero-facts">
+                  <li>
+                    It opens a session of its own beside yours: it never attaches to the sessions you run or edits
+                    your tmux or Zellij config.
+                  </li>
+                  <li>
+                    With your consent, it adds reporting hooks to your agents’ configs, beside your own;{' '}
+                    <code>rimz hooks uninstall</code> removes them.{' '}
+                    <Link href={securityUrl}>
+                      What RimZ touches <Chevron />
+                    </Link>
+                  </li>
+                </ul>
+                {latestRelease ? (
+                  <a className="badge" href={releaseUrl}>
+                    <span className="badge-tag">Latest</span>
+                    <span className="badge-main">{latestRelease.ref}</span>
+                    <span className="badge-side">
+                      Release notes <Chevron />
+                    </span>
+                  </a>
+                ) : null}
+              </div>
             </div>
           </div>
         </section>
