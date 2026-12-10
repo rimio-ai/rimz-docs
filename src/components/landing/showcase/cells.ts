@@ -2,12 +2,13 @@
 // counts sum to the row's width, so right-pinned figures are placed by
 // counting cells, never by CSS layout.
 
+import type { Kind } from './palette.ts';
 import type { BudgetSpec, MeterSpec } from './pixel.tsx';
 
 export type Pixel =
   | { kind: 'meter'; spec: MeterSpec }
   | { kind: 'budget'; spec: BudgetSpec }
-  | { kind: 'logo'; provider: 'claude'; halfRow: boolean }
+  | { kind: 'logo'; provider: Kind; halfRow: boolean }
   /** A block element (▌ ▐ ▎ 🮇) as a full-height bar: `x` and `w` in eighths of a cell. */
   | { kind: 'block'; x: number; w: number }
   /** Heavy box-drawing arms (━ ┃ ┳): horizontal ones run through every cell of the segment. */
@@ -82,6 +83,29 @@ export function pin(left: Row, right: Row, width: number): Row {
   const r = rowWidth(right);
   const l = clip(left, Math.max(0, width - r - (r > 0 ? 1 : 0)));
   return [...l, blank(width - rowWidth(l) - r), ...right];
+}
+
+/** Greedy word wrap to `width` cells; a word longer than the line is cut. */
+export function wrap(text: string, width: number): string[] {
+  const out: string[] = [];
+  for (const para of text.split('\n')) {
+    let line = '';
+    for (const word of para.split(' ')) {
+      const next = line ? line + ' ' + word : word;
+      if (cells(next) <= width) {
+        line = next;
+        continue;
+      }
+      if (line) out.push(line);
+      line = word;
+      while (cells(line) > width) {
+        out.push([...line].slice(0, width).join(''));
+        line = [...line].slice(width).join('');
+      }
+    }
+    out.push(line);
+  }
+  return out;
 }
 
 /** Pad or cut a row to exactly `width` cells. */

@@ -29,7 +29,7 @@ function useCopy(): [boolean, (text: string) => void] {
  * ends, and focus follows selection. Paired with a roving `tabIndex` on the
  * buttons, this makes the strip one Tab stop instead of three.
  */
-function onTabKeyDown(
+export function onTabKeyDown(
   event: KeyboardEvent<HTMLDivElement>,
   ids: string[],
   current: string,

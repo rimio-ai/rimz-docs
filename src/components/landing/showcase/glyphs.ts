@@ -28,6 +28,7 @@ export const G = {
   waits: '\u{f00a0}',
   autoCredit: '\u{f006a}',
   reset: '\u{f0450}',
+  due: '\u{f10da}',
 } as const;
 
 /** Quiet-age faces, one per eighth of an hour (labels/glyphs.rs::hour_age_glyph). */

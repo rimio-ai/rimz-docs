@@ -1,12 +1,13 @@
-import { cells, seg, type Row } from './cells.ts';
-import { composeClaudePane } from './claude-pane.ts';
-import { brand } from './palette.ts';
-import { composeSidebar, SIDEBAR_COLS, type CardHit } from './sidebar.ts';
-import type { Pane, World } from './world.ts';
+import { clip, rowWidth, seg, type Row, type Segment } from './cells.ts';
+import { layoutRects, parseLayout, type Rect } from './layout.ts';
+import { brand, tone, type Kind } from './palette.ts';
+import { composePane } from './pane.ts';
+import { composeSidebar, SIDEBAR_COLS, type Hits } from './sidebar.ts';
+import type { World } from './world.ts';
 
 // The whole room as one grid of cells, laid out like a RimZ room in tmux:
 // row 0 is the border status line (pane-border-status top), the sidebar holds
-// the left 54 columns, and the selected card's tab fills the rest.
+// the left 54 columns, and the selected agent's window fills the rest.
 
 export const ROOM_COLS = 180;
 export const ROOM_ROWS = 52;
@@ -17,34 +18,83 @@ export const TICK_MS = 100;
 const BORDER = '#414868';
 const ACTIVE = '#7aa2f7';
 
-export function composeRoom(world: World, { t, selection }: { t: number; selection: string }): { rows: Row[]; hits: CardHit[] } {
+type Arms = { left: boolean; right: boolean; up: boolean; down: boolean };
+
+/** Heavy box drawing by the arms a border cell joins. */
+function boxGlyph({ left, right, up, down }: Arms): string {
+  const key = (left ? 'l' : '') + (right ? 'r' : '') + (up ? 'u' : '') + (down ? 'd' : '');
+  const glyphs: Record<string, string> = { rd: '┏', ld: '┓', ru: '┗', lu: '┛', lrd: '┳', lru: '┻', rud: '┣', lud: '┫', lrud: '╋' };
+  return glyphs[key] ?? (up || down ? '┃' : '━');
+}
+
+/** The window that holds `id`'s pane: its layout's pane rectangles, in work-area cells. */
+export function windowRects(world: World, id: string): { panes: World['windows'][number]['panes']; rects: Rect[] } {
+  const win = world.windows.find((w) => id in w.panes)!;
+  const columns = parseLayout(win.layout);
+  const open = (column: { seats: string[] }) =>
+    column.seats.includes(id) ? id : (column.seats.find((s) => win.open?.includes(s)) ?? column.seats[0]);
+  return { panes: win.panes, rects: layoutRects(columns, ROOM_COLS - SIDEBAR_COLS, ROOM_ROWS, open) };
+}
+
+export function composeRoom(world: World, { t, selection, provider }: { t: number; selection: string; provider?: Kind }): { rows: Row[]; hits: Hits } {
   const tick = Math.floor(t / TICK_MS);
-  const height = ROOM_ROWS - 1;
-  const sidebar = composeSidebar(world, { height, selection, tick });
-  const panes = world.tabs[selection];
-  const work = ROOM_COLS - SIDEBAR_COLS - 1;
-  const widths = panes.length === 1 ? [work] : [Math.floor((work - 1) / 2), Math.ceil((work - 1) / 2)];
-  // The first pane holds focus, so the borders beside it take the active colour.
-  const bodies = panes.map((p, i) => composeClaudePane(p.claude, widths[i], height, { tick, active: i === 0 }));
-  const status: Row = [
-    line(SIDEBAR_COLS, BORDER, { left: true, right: true }),
-    ...panes.flatMap((p, i) => [line(1, ACTIVE, { left: true, right: true, down: true }), ...title(p, widths[i], i === 0)]),
-  ];
-  const rows = sidebar.rows.map((side, r) => [
-    ...side,
-    ...bodies.flatMap((body, i) => [line(1, ACTIVE, { up: true, down: true }), ...body[r]]),
-  ]);
-  return { rows: [status, ...rows], hits: sidebar.hits.map((h) => ({ ...h, top: h.top + 1 })) };
-}
+  const sidebar = composeSidebar(world, { height: ROOM_ROWS - 1, selection, tick, provider });
+  const { panes, rects } = windowRects(world, selection);
+  const active = rects.find((r) => r.id === selection)!;
 
-function line(cells: number, fg: string, arms: { left?: boolean; right?: boolean; up?: boolean; down?: boolean }) {
-  const glyph = arms.up ? '┃' : arms.down ? '┳' : '━';
-  return seg(glyph.repeat(cells), { fg, pixel: { kind: 'box', ...arms } });
-}
+  // Every cell no pane covers is border: the status line, the column beside
+  // the sidebar, and each pane's left edge and title row.
+  const owner = (r: number, c: number): Rect | undefined =>
+    rects.find((p) => c >= SIDEBAR_COLS + p.x && c < SIDEBAR_COLS + p.x + p.w && r >= p.y && r < p.y + p.h);
+  const border = (r: number, c: number) =>
+    r >= 0 && r < ROOM_ROWS && c >= 0 && c < ROOM_COLS && (r === 0 || (c >= SIDEBAR_COLS && !owner(r, c)));
+  const onActive = (r: number, c: number) => {
+    const x0 = SIDEBAR_COLS + active.x - 1;
+    const x1 = SIDEBAR_COLS + active.x + active.w;
+    const inside = r >= active.y - 1 && r <= active.y + active.h && c >= x0 && c <= x1;
+    return inside && (r === active.y - 1 || r === active.y + active.h || c === x0 || c === x1);
+  };
+  const edge = (r: number, c: number): Segment => {
+    const arms = { left: border(r, c - 1), right: border(r, c + 1), up: border(r - 1, c), down: border(r + 1, c) };
+    const straight = !(arms.left || arms.right) || !(arms.up || arms.down);
+    const drawn = straight ? (arms.up || arms.down ? { up: true, down: true } : { left: true, right: true }) : arms;
+    return seg(boxGlyph(arms), { fg: onActive(r, c) ? ACTIVE : BORDER, pixel: { kind: 'box', ...drawn } });
+  };
 
-/** A pane's border status: two rules, then ` title ` in the agent's colour. */
-function title(pane: Pane, width: number, active: boolean): Row {
-  const fg = active ? ACTIVE : BORDER;
-  const text = ' ' + pane.title + ' ';
-  return [line(2, fg, { left: true, right: true }), seg(text, { fg: brand[pane.kind] }), line(width - 2 - cells(text), fg, { left: true, right: true })];
+  const titles = new Map<string, Row>();
+  for (const p of rects) {
+    const pane = panes[p.id];
+    const label: Row = pane.team
+      ? [seg(' ' + pane.team, { fg: tone.meta }), seg(' · ' + pane.title + ' ', { fg: brand[pane.kind] })]
+      : [seg(' ' + pane.title + ' ', { fg: brand[pane.kind] })];
+    titles.set(p.y - 1 + ':' + (SIDEBAR_COLS + p.x + 2), clip(label, p.w - 3));
+  }
+  const bodies = new Map(
+    rects.map((p) => [p.id, p.h === 1 ? [[]] : composePane(panes[p.id], p.w, p.h, { tick, active: p.id === selection })]),
+  );
+
+  const rows: Row[] = [];
+  for (let r = 0; r < ROOM_ROWS; r++) {
+    const row: Row = r === 0 ? [] : [...sidebar.rows[r - 1]];
+    let c = r === 0 ? 0 : SIDEBAR_COLS;
+    while (c < ROOM_COLS) {
+      const title = titles.get(r + ':' + c);
+      const p = owner(r, c);
+      if (title) {
+        row.push(...title);
+        c += rowWidth(title);
+      } else if (p) {
+        row.push(...bodies.get(p.id)![r - p.y]);
+        c += p.w;
+      } else {
+        const cell = edge(r, c);
+        const last = row[row.length - 1];
+        if (cell.text === '━' && last?.text.startsWith('━') && last.fg === cell.fg && last.pixel?.kind === 'box') last.text += '━';
+        else row.push(cell);
+        c += 1;
+      }
+    }
+    rows.push(row);
+  }
+  return { rows, hits: { cards: sidebar.hits.cards.map((h) => ({ ...h, top: h.top + 1 })), tabs: sidebar.hits.tabs.map((h) => ({ ...h, top: h.top + 1 })) } };
 }

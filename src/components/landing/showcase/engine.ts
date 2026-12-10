@@ -11,6 +11,8 @@ export type Scene<W> = {
   id: string;
   label: string;
   caption: string;
+  /** Its clocks run minutes per second; the caption says so. */
+  timeLapse?: boolean;
   durationMs: number;
   keyFrameMs: number;
   initial: W;

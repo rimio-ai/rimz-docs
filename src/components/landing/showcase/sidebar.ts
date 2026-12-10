@@ -1,7 +1,7 @@
 import { blank, cells, fit, pin, rowWidth, seg, type Row, type Segment } from './cells.ts';
 import { FRAMES, G, HOUR_FACES } from './glyphs.ts';
-import { blend, brand, budgetTone, contextHeat, heatTone, lift, tone } from './palette.ts';
-import type { Budget, Cache, Card, Entry, Group, Role, Tokens, Totals, World } from './world.ts';
+import { blend, brand, budgetTone, contextHeat, heatTone, lift, tone, type Kind } from './palette.ts';
+import type { Block, Budget, Cache, Card, Entry, Group, Pipeline, Provider, Role, Tokens, Totals, World } from './world.ts';
 
 // The RimZ sidebar at 54 columns: cockpit on top, worktree groups of agent
 // cards in the middle, the provider dashboard pinned to the bottom. Layout and
@@ -17,30 +17,47 @@ const ART_CELLS = 9;
 const BLOCK = CONTENT - ART_CELLS - 1;
 const BUDGET_CELLS = 29;
 
-/** A card's rows in the sidebar, for click hit-testing. */
-export type CardHit = { id: string; top: number; height: number };
+/** Clickable places in the sidebar: a card's rows, and a provider tab's cells. */
+export type Hits = {
+  cards: { id: string; top: number; height: number }[];
+  tabs: { kind: Kind; top: number; left: number; width: number }[];
+};
 
+/**
+ * `provider` is a visitor's pick on the tab rail; without one the dashboard
+ * shows the selected agent's provider, which also leads the rail
+ * (render/mod.rs::dashboard_lead, sections/provider.rs::rail_order).
+ */
 export function composeSidebar(
   world: World,
-  { height, selection, tick }: { height: number; selection: string; tick: number },
-): { rows: Row[]; hits: CardHit[] } {
+  { height, selection, tick, provider }: { height: number; selection: string; tick: number; provider?: Kind },
+): { rows: Row[]; hits: Hits } {
+  const cards = world.groups.flatMap((g) => g.cards);
+  const lead = world.providers.find((p) => p.kind === cards.find((c) => c.id === selection)?.kind) ?? world.providers[0];
+  const rail = [lead, ...world.providers.filter((p) => p !== lead)];
   const top = cockpit(world).map((r) => framed(r, 'none'));
-  const bottom = dashboard(world).map((r) => framed(r, 'none'));
+  const dash = dashboard(world, rail, provider ?? lead.kind);
+  const bottom = dash.rows.map((r) => framed(r, 'none'));
   const viewport = height - top.length - bottom.length;
   const body: Row[] = [];
-  const hits: CardHit[] = [];
+  const hits: Hits = {
+    cards: [],
+    tabs: dash.tabs.map((t) => ({ ...t, top: height - bottom.length + t.top, left: 1 + t.left })),
+  };
   world.groups.forEach((group, i) => {
     if (i > 0) body.push(framed([], 'none'));
     const lane = group.cards.some((c) => c.id === selection);
-    body.push(framed(groupHeader(group, lane), lane ? 'lane' : 'none'));
+    const frame = lane ? 'lane' : 'none';
+    body.push(framed(groupHeader(group, lane), frame));
+    if (group.pipeline) body.push(framed(pipelineRow(group.pipeline, group.cards), frame));
     for (const card of group.cards) {
       const selected = card.id === selection;
       const start = body.length;
       for (const row of cardRows(card, selected, tick)) {
         body.push(framed(row, selected ? 'selected' : lane ? 'lane' : 'none'));
       }
-      if (start < viewport && world.tabs[card.id]) {
-        hits.push({ id: card.id, top: top.length + start, height: Math.min(body.length, viewport) - start });
+      if (start < viewport && world.windows.some((w) => card.id in w.panes)) {
+        hits.cards.push({ id: card.id, top: top.length + start, height: Math.min(body.length, viewport) - start });
       }
     }
   });
@@ -131,6 +148,14 @@ function countdown(sec: number): string {
   return Math.floor(s / 3600) + 'h' + String(Math.floor((s % 3600) / 60)).padStart(2, '0') + 'm';
 }
 
+/** theme/fmt.rs::run_duration: one unit under an hour, then hours and minutes, then days and hours. */
+function runDuration(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  if (s < 3600) return Math.floor(s / 60) + 'm';
+  if (s < 86400) return Math.floor(s / 3600) + 'h' + String(Math.floor((s % 3600) / 60)).padStart(2, '0') + 'm';
+  return Math.floor(s / 86400) + 'd' + String(Math.floor((s % 86400) / 3600)).padStart(2, '0') + 'h';
+}
+
 function runtime(sec: number): string {
   if (sec < 60) return '<1m';
   return sec < 3600 ? Math.floor(sec / 60) + 'm' : Math.floor(sec / 3600) + 'h';
@@ -208,10 +233,13 @@ function tokenSpans(t: Tokens, when: string): Row {
 
 // Worktree group header (sections/worktree.rs::group_header).
 
+/** The trunk's own checkout: its header carries no branch summary. */
+const TRUNK = 'main';
+
 function groupHeader(g: Group, lane: boolean): Row {
-  const left = [seg(G.branch + ' ' + g.lane, { fg: tone.body, bold: true, title: 'Worktree ' + g.lane })];
+  const left = [seg(G.branch + ' ' + g.lane, { fg: tone.body, bold: true, title: g.lane === TRUNK ? 'The main checkout' : 'Worktree ' + g.lane })];
   const git = 'Branch ' + g.lane + ': ' + g.ahead + ' commits ahead of main, +' + g.added + ' -' + g.removed + ' lines';
-  const right = [
+  const right = g.lane === TRUNK ? [] : [
     seg('⇡' + g.ahead, { fg: tone.body, dim: true, title: git }),
     blank(2),
     seg('+' + g.added, { fg: tone.good, dim: true, title: git }),
@@ -225,6 +253,29 @@ function groupHeader(g: Group, lane: boolean): Row {
     ? [blank(1), seg('┄'.repeat(gap - 2), { fg: tone.selection, dim: true }), blank(1)]
     : [seg(' '.repeat(gap), { fg: tone.faint })];
   return [...left, ...filler, ...right];
+}
+
+/**
+ * worktree.rs::pipeline_line: passed stages green, the current one in its
+ * owner's status tone with its clock, later ones hollow; the team's total
+ * time pinned right.
+ */
+function pipelineRow(p: Pipeline, cards: Card[]): Row {
+  const owner = cards.find((c) => c.id === p.owner);
+  const ownerTone = !owner ? tone.muted : owner.role === 'done' ? tone.good : owner.role === 'idle' ? tone.fg : tone.clay;
+  const name = p.stages[p.stage];
+  const title = 'Team ' + p.team + ': ' + name + ', stage ' + (p.stage + 1) + ' of ' + p.stages.length + ', ' + runDuration(p.stageSec) + ' in this stage';
+  const track = p.stages.flatMap((_, i): Row => {
+    const lead = i ? [blank(1)] : [];
+    if (i < p.stage) return [...lead, seg('●', { fg: tone.good, title })];
+    if (i > p.stage) return [...lead, seg('○', { fg: tone.muted, title })];
+    return [...lead, seg('◉ ' + name, { fg: ownerTone, title }), seg(' ' + runDuration(p.stageSec), { fg: tone.muted, title })];
+  });
+  return pin(
+    [blank(2), seg(p.team, { fg: tone.meta, title }), blank(1), ...track],
+    [seg(runDuration(p.totalSec), { fg: tone.muted, title: 'Team ' + p.team + ' has run ' + runDuration(p.totalSec) })],
+    CONTENT,
+  );
 }
 
 // Agent cards (sections/agent_card/*), expanded density: every engaged card
@@ -286,9 +337,13 @@ function identity(card: Card, selected: boolean, tick: number): Row {
   return pin(left, [seg(dollars(card.usd), { fg: tone.money, bold: true, title: 'Spent by ' + card.handle + ' and its subagents' })], CONTENT);
 }
 
+/** The due-message mark ends level with the meter's percent (agent_card/mod.rs::message_marks). */
 function description(card: Card, selected: boolean): Row {
   const fg = card.waiting || !selected ? tone.body : tone.fg;
-  return [blank(2), seg(card.description, { fg, italic: card.waiting, title: card.waiting ? 'What it waits on' : 'What it is doing' })];
+  const left = [blank(2), seg(card.description, { fg, italic: card.waiting, title: card.waiting ? 'What it waits on' : 'What it is doing' })];
+  if (!card.due) return left;
+  const title = card.due + (card.due === 1 ? ' message' : ' messages') + ' queued for ' + card.handle + ', due now';
+  return pin(left, [seg(G.due, { fg: tone.cool, title }), seg(' ' + card.due, { fg: tone.body, title }), blank(6)], CONTENT);
 }
 
 /** gauge.rs::log_scaled_fill: big windows draw their early fill wider. */
@@ -482,52 +537,70 @@ function entry(e: Entry, tick: number, shape: 'subagent' | 'peer'): Row[] {
     blank(6),
     seg(G.filled, { fg: contextHeat(0, e.tokens), title: 'Context in use' }),
     seg(' ' + count(e.tokens), { fg: tone.body }),
-    blank(2),
-    seg(e.model ?? '', { fg: tone.muted }),
+    ...[e.model, e.effort].filter((s) => s !== undefined).flatMap((s) => [sep(), seg(s, { fg: tone.muted })]),
   ];
   return [first, pin(meta, clock, CONTENT)];
 }
 
 // Provider dashboard (sections/provider.rs) and totals, pinned to the bottom.
 
-function dashboard(world: World): Row[] {
-  const p = world.provider;
+/** The CLI whose version a block's header shows. */
+const CLI: Record<Kind, string> = { claude: 'Claude Code', codex: 'Codex CLI', antigravity: 'Antigravity', pi: 'Pi' };
+
+/** The rows, and where each tab with a block sits: `top` in rows from the first, `left` in content cells. */
+function dashboard(world: World, rail: Provider[], active: Kind): { rows: Row[]; tabs: Hits['tabs'] } {
+  const shown = rail.find((p) => p.kind === active)!;
+  const tabs = tabRail(rail, active);
+  const block = shown.block;
   const art = (logo: boolean): Row => [
-    logo ? seg(' '.repeat(ART_CELLS), { pixel: { kind: 'logo', provider: 'claude', halfRow: p.budgets.length === 2 }, title: 'Claude' }) : blank(ART_CELLS),
+    logo && block
+      ? seg(' '.repeat(ART_CELLS), { pixel: { kind: 'logo', provider: active, halfRow: block.budgets.length === 2 }, title: shown.label.split(' · ')[0] })
+      : blank(ART_CELLS),
     blank(1),
   ];
   const week = wmColumns([world.week, world.month]);
-  return [
-    [],
-    tabRail(p),
-    [],
-    [...art(true), ...providerHeader(p)],
-    [...art(false), ...providerStats(p)],
-    ...p.budgets.map((b) => [...art(false), ...budgetRow(b)]),
-    [],
-    [blank(1), seg('── Total: ', { fg: tone.cool }), seg('─'.repeat(CONTENT - 11), { fg: tone.faint })],
-    wmRow('W', world.week, week, 'This week'),
-    wmRow('M', world.month, week, 'This month'),
-    [],
-    pin([], [seg('? for help', { fg: tone.faint })], CONTENT),
-  ];
+  return {
+    rows: [
+      [],
+      tabs.row,
+      [],
+      ...(block
+        ? [
+            [...art(true), ...providerHeader(block, active)],
+            [...art(false), ...providerStats(block)],
+            ...block.budgets.map((b) => [...art(false), ...budgetRow(b)]),
+          ]
+        : []),
+      [],
+      [blank(1), seg('── Total: ', { fg: tone.cool }), seg('─'.repeat(CONTENT - 11), { fg: tone.faint })],
+      wmRow('W', world.week, week, 'This week'),
+      wmRow('M', world.month, week, 'This month'),
+      [],
+      pin([], [seg('? for help', { fg: tone.faint })], CONTENT),
+    ],
+    tabs: tabs.tabs.filter((t) => rail.find((p) => p.kind === t.kind)!.block).map((t) => ({ ...t, top: 1 })),
+  };
 }
 
-/** provider.rs::provider_tab_rail: the tabs that fit, in order; the rest are left off whole. */
-function tabRail(p: World['provider']): Row {
+/** provider.rs::provider_tab_rail: the tabs that fit, in rail order; the rest are left off whole. */
+function tabRail(rail: Provider[], active: Kind): { row: Row; tabs: { kind: Kind; left: number; width: number }[] } {
   const hair = (n: number) => seg('─'.repeat(n), { fg: tone.body });
   const row: Row = [hair(2)];
+  const tabs: { kind: Kind; left: number; width: number }[] = [];
   let used = 2;
-  for (const [i, tab] of p.tabs.entries()) {
+  for (const [i, p] of rail.entries()) {
     const gap = i ? 2 : 0;
-    used += gap + cells(tab.label) + 4;
-    if (used > CONTENT) break;
-    const chip = i === 0
-      ? seg(' ' + tab.label + ' ', { fg: '#000000', bg: brand[tab.kind], bold: true, title: tab.label + ': the provider and account shown below' })
-      : seg(' ' + tab.label + ' ', { fg: brand[tab.kind], title: tab.label + ': another provider in this room' });
+    const width = cells(p.label) + 4;
+    if (used + gap + width > CONTENT) break;
+    tabs.push({ kind: p.kind, left: used + gap, width });
+    used += gap + width;
+    const chip =
+      p.kind === active
+        ? seg(' ' + p.label + ' ', { fg: '#000000', bg: brand[p.kind], bold: true, title: p.label + ': the provider and account shown below' })
+        : seg(' ' + p.label + ' ', { fg: brand[p.kind], title: p.label + ': another provider in this room' });
     row.push(hair(gap + 1), chip, hair(1));
   }
-  return fit([...row, hair(CONTENT)], CONTENT);
+  return { row: fit([...row, hair(CONTENT)], CONTENT), tabs };
 }
 
 /** provider.rs::reset_expiry_heat_amount: calm a week out, hot inside a day. */
@@ -540,13 +613,21 @@ function expiryHeat(sec: number): number {
   return 1;
 }
 
-function providerHeader(p: World['provider']): Row {
-  const { count: n, expirySec } = p.credits;
-  const days = Math.floor(expirySec / 86400);
-  const expiry = days ? days + 'd' : Math.floor(expirySec / 3600) + 'h';
+/** theme/fmt.rs::expiry_label: the nearest expiry, floored to one unit. */
+function expiryLabel(sec: number): string {
+  if (sec >= 86400) return Math.floor(sec / 86400) + 'd';
+  if (sec >= 3600) return Math.floor(sec / 3600) + 'h';
+  return Math.floor(sec / 60) + 'm';
+}
+
+function providerHeader(b: Block, kind: Kind): Row {
+  const left = [seg(b.plan, { fg: tone.muted, title: 'Plan' }), sep(tone.faint), seg(b.version, { fg: tone.muted, title: CLI[kind] + ' version' })];
+  if (!b.credits) return pin(left, [], BLOCK);
+  const { count: n, expirySec } = b.credits;
+  const expiry = expiryLabel(expirySec);
   const credits = n + ' reset credits; RimZ redeems them when a window runs dry. The nearest expires in ' + expiry;
   return pin(
-    [seg(p.plan, { fg: tone.muted, title: 'Plan' }), sep(tone.faint), seg(p.version, { fg: tone.muted, title: 'Claude Code version' })],
+    left,
     [
       seg(G.autoCredit, { fg: tone.good, title: credits }),
       seg(' ' + n, { fg: tone.body, title: credits }),
@@ -557,15 +638,15 @@ function providerHeader(p: World['provider']): Row {
   );
 }
 
-function providerStats(p: World['provider']): Row {
+function providerStats(b: Block): Row {
   return pin(
     [
       seg(G.sessions, { fg: tone.accent, title: 'Sessions this window' }),
-      seg(' ' + p.sessions, { fg: tone.body, title: 'Sessions this window' }),
+      seg(' ' + b.sessions, { fg: tone.body, title: 'Sessions this window' }),
       blank(2),
-      ...tokenSpans(p.tokens, 'on this account'),
+      ...tokenSpans(b.tokens, 'on this account'),
     ],
-    [seg(dollars(p.usd), { fg: tone.money, bold: true, title: 'Spent on this account' })],
+    [seg(dollars(b.usd), { fg: tone.money, bold: true, title: 'Spent on this account' })],
     BLOCK,
   );
 }

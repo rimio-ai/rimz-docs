@@ -1,4 +1,5 @@
-import { blank, cells, fit, seg, type Row, type Segment } from './cells.ts';
+import { blank, fit, seg, wrap, type Row, type Segment } from './cells.ts';
+import type { Pane, PaneLine } from './pane.ts';
 
 // Claude Code's own look, from live captures of Claude Code 2.1 panes in a
 // RimZ room: grey chrome, a green dot on finished tool calls, a clay spinner
@@ -17,46 +18,7 @@ const c = {
   mode: '#ffc107',
 } as const;
 
-export type PaneLine =
-  /** A prompt typed into the pane: by the user, or by RimZ (a message envelope, /compact). */
-  | { kind: 'user'; text: string }
-  | { kind: 'assistant'; text: string }
-  | { kind: 'tool'; name: string; arg: string; result?: string[]; running?: boolean }
-  /** A grey indented note: a collapsed tool summary or a compaction notice. */
-  | { kind: 'note'; text: string }
-  /** `✻ Brewed for 4s`: the turn's closing line. */
-  | { kind: 'done'; text: string };
-
-export type ClaudePane = {
-  lines: PaneLine[];
-  /** The spinner line while a turn runs: verb and the parenthesised detail. */
-  working?: { verb: string; detail: string };
-};
-
 const SPINNER = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢'];
-
-/** Greedy word wrap to `width` cells; a word longer than the line is cut. */
-export function wrap(text: string, width: number): string[] {
-  const out: string[] = [];
-  for (const para of text.split('\n')) {
-    let line = '';
-    for (const word of para.split(' ')) {
-      const next = line ? line + ' ' + word : word;
-      if (cells(next) <= width) {
-        line = next;
-        continue;
-      }
-      if (line) out.push(line);
-      line = word;
-      while (cells(line) > width) {
-        out.push([...line].slice(0, width).join(''));
-        line = [...line].slice(width).join('');
-      }
-    }
-    out.push(line);
-  }
-  return out;
-}
 
 /** ``inline code`` spans in the code colour; the rest in `fg`. */
 function inline(text: string, fg: string): Segment[] {
@@ -102,7 +64,7 @@ function lineRows(line: PaneLine, width: number, tick: number): Row[] {
  * the top while the spinner, prompt box and mode line stay pinned.
  */
 export function composeClaudePane(
-  pane: ClaudePane,
+  pane: Pane,
   width: number,
   height: number,
   { tick, active }: { tick: number; active: boolean },

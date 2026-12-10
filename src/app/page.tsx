@@ -310,12 +310,6 @@ export default function HomePage() {
 
         {/* ---------- the live room ---------- */}
         <section className="showcase" id="showcase" aria-label="A RimZ room, simulated in your browser">
-          <div className="fig-head">
-            <span>
-              <i aria-hidden="true" className="sq" />A live room, simulated in your browser
-            </span>
-            <span className="fig-hint">Click a card</span>
-          </div>
           <Showcase />
         </section>
 

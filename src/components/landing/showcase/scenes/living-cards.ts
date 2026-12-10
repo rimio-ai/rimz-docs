@@ -1,6 +1,7 @@
 import type { Scene } from '../engine.ts';
-import type { ClaudePane, PaneLine } from '../claude-pane.ts';
+import type { Pane, PaneLine } from '../pane.ts';
 import type { Card, Context, Entry, World } from '../world.ts';
+import { MONTH, PROVIDERS, WEEK, WORKSPACE } from './harbor.ts';
 
 // Scene 3, Living cards: four solo Claude agents on one lane, each showing a
 // harness behaviour on its card (time-lapse, one second per minute of cache
@@ -109,48 +110,79 @@ const peer = (id: string, task: string, usd: number, tokens: number): Card => ({
   hit: 95,
 });
 
-const atlasPane: ClaudePane = {
+// Claude Code folds reads, searches, shell and MCP calls into one grey
+// summary line; only edits and writes print as calls.
+const atlasPane: Pane = {
+  title: 'atlas (@calm-otter)',
+  kind: 'claude',
   lines: [
     { kind: 'user', text: 'The query cache misses too often under load. Find every reader, fix the eviction path, and benchmark the result.' },
     { kind: 'assistant', text: "I'll split this: an explorer maps the readers, a reviewer audits eviction, and a peer benchmarks in its own worktree." },
-    tool('rimz - subagent (MCP)', 'profile: "explorer", description: "map the cache readers"', 'Launched @quiet-reed'),
-    tool('rimz - subagent (MCP)', 'profile: "reviewer", description: "audit the eviction path"', 'Launched @lucid-heron'),
-    tool('rimz - agent (MCP)', 'profile: "bench", worktree: "cache-shim"', 'Launched @brisk-finch'),
-    tool('Read', 'src/cache/evict.ts', 'Read 214 lines'),
+    { kind: 'note', text: 'Called rimz 3 times, read 1 file' },
   ],
   working: { verb: 'Orchestrating', detail: '4m 12s · ↓ 18.4k tokens' },
 };
 
-const explorerPane: ClaudePane = {
+const explorerPane: Pane = {
+  title: 'atlas (@calm-otter) › explorer subagent (@quiet-reed)',
+  kind: 'claude',
   lines: [
     { kind: 'user', text: 'Map every reader of QueryCache in src/. Report each call site with file:line and whether it goes through the eviction hook.' },
-    tool('Search', 'pattern: "QueryCache.get", path: "src"', 'Found 6 files'),
-    tool('Read', 'src/cache/reader.ts', 'Read 142 lines'),
-    tool('Read', 'src/api/rows.ts', 'Read 96 lines'),
+    { kind: 'note', text: 'Searched for 1 pattern, read 2 files' },
   ],
   working: { verb: 'Exploring', detail: '1m 48s · ↓ 6.1k tokens' },
 };
 
-const scoutPane: ClaudePane = {
+const scoutPane: Pane = {
+  title: 'scout (@keen-lark)',
+  kind: 'claude',
   lines: [
     { kind: 'user', text: 'Port the cache shim to the new client; hand the work to a peer and pick it up when it lands.' },
-    tool('rimz - agent (MCP)', 'profile: "coder", worktree: "cache-shim"', 'Launched @deft-wren'),
+    { kind: 'note', text: 'Called rimz' },
     { kind: 'assistant', text: "Handed the shim to @deft-wren. I'll pick up when it reports." },
     { kind: 'done', text: 'Cooked for 2m 4s' },
   ],
 };
 
-const docsPane: ClaudePane = {
+const docsPane: Pane = {
+  title: 'docs (@soft-pine)',
+  kind: 'claude',
   lines: [
     { kind: 'user', text: 'Document the cache config keys in docs/cache.md.' },
-    tool('Read', 'src/cache/config.ts', 'Read 120 lines'),
+    { kind: 'note', text: 'Read 1 file' },
     tool('Write', 'docs/cache.md', 'Wrote 88 lines to docs/cache.md'),
     { kind: 'assistant', text: 'Documented all 12 keys with their defaults and one example each.' },
     { kind: 'done', text: 'Cooked for 1m 52s' },
   ],
 };
 
-const notesPane: ClaudePane = {
+const shimPane: Pane = {
+  title: 'shim (@deft-wren)',
+  kind: 'claude',
+  lines: [
+    { kind: 'user', text: 'Port the cache shim to the new client in src/cache/shim.ts. Keep the old exports as deprecated wrappers, and report to @scout when the tests pass.' },
+    { kind: 'note', text: 'Read 3 files' },
+    tool('Update', 'src/cache/shim.ts', 'Updated src/cache/shim.ts with 64 additions and 21 removals'),
+    { kind: 'note', text: 'Ran 1 shell command' },
+  ],
+  working: { verb: 'Simmering', detail: '34m 10s · ↓ 9.2k tokens' },
+};
+
+const benchPane: Pane = {
+  title: 'bench (@brisk-finch)',
+  kind: 'claude',
+  lines: [
+    { kind: 'user', text: 'Load-test the cache layer: 10k reads/s for 60 s against main and against query-cache, then report p50 and p99.' },
+    { kind: 'note', text: 'Read 2 files, ran 3 shell commands' },
+    { kind: 'assistant', text: 'main: p50 4.1 ms, p99 38 ms. Running the same load against query-cache now.' },
+    { kind: 'note', text: 'Ran 1 shell command' },
+  ],
+  working: { verb: 'Percolating', detail: '12m 03s · ↓ 4.8k tokens' },
+};
+
+const notesPane: Pane = {
+  title: 'notes (@dry-fern)',
+  kind: 'claude',
   lines: [
     { kind: 'user', text: "Summarize this week's cache incidents into notes/cache.md." },
     tool('Write', 'notes/cache.md', 'Wrote 41 lines to notes/cache.md'),
@@ -160,8 +192,7 @@ const notesPane: ClaudePane = {
 };
 
 const initial: World = {
-  workspace: 'harbor',
-  path: '~/code/harbor',
+  ...WORKSPACE,
   sessions: 38,
   tokens: { total: 11_400_000, input: 9_600_000, output: 1_800_000, cacheRead: 241_000_000 },
   spendBase: 71.4,
@@ -169,41 +200,25 @@ const initial: World = {
     { lane: 'query-cache', ahead: 4, added: 612, removed: 87, cards: [atlas, scout, docs, notes] },
     { lane: 'cache-shim', ahead: 2, added: 148, removed: 31, cards: [peer('shim', 'port the cache shim to the new client', 1.12, 88_000), peer('bench', 'load-test the cache layer', 0.86, 61_000)] },
   ],
-  provider: {
-    tabs: [
-      { label: 'Claude · w', kind: 'claude' },
-      { label: 'Codex', kind: 'codex' },
-      { label: 'Antigravity', kind: 'antigravity' },
-      { label: 'Pi', kind: 'pi' },
-    ],
-    plan: 'Claude Max',
-    version: 'v2.1.341',
-    credits: { count: 2, expirySec: 6 * 86400 },
-    sessions: 31,
-    tokens: { total: 9_800_000, input: 8_100_000, output: 1_700_000, cacheRead: 212_000_000 },
-    usd: 84.2,
-    budgets: [
-      { label: '5h', remaining: 62, windowSec: 5 * HOUR, resetSec: 41 * MIN },
-      { label: '7d', remaining: 58, windowSec: 7 * 24 * HOUR, resetSec: 3 * 24 * HOUR + 4 * HOUR, tick: { label: 'Fable', remaining: 42 } },
-    ],
-  },
-  week: { sessions: 448, total: 196_400_000, input: 170_900_000, output: 25_500_000, cacheRead: 2_880_000_000, usd: 2519.3 },
-  month: { sessions: 1870, total: 812_600_000, input: 706_300_000, output: 106_300_000, cacheRead: 11_940_000_000, usd: 10412.8 },
+  providers: PROVIDERS,
+  week: WEEK,
+  month: MONTH,
   selection: 'atlas',
   selectionAt: 0,
-  tabs: {
-    atlas: [
-      { title: 'atlas (@calm-otter)', kind: 'claude', claude: atlasPane },
-      { title: 'atlas (@calm-otter) › explorer subagent (@quiet-reed)', kind: 'claude', claude: explorerPane },
-    ],
-    scout: [{ title: 'scout (@keen-lark)', kind: 'claude', claude: scoutPane }],
-    docs: [{ title: 'docs (@soft-pine)', kind: 'claude', claude: docsPane }],
-    notes: [{ title: 'notes (@dry-fern)', kind: 'claude', claude: notesPane }],
-  },
+  // A solo parent's subagent splits to its right (launcher/placement/zone.rs::select_subagent_zone_strategy).
+  windows: [
+    { layout: 'atlas,atlas.explorer', panes: { atlas: atlasPane, 'atlas.explorer': explorerPane } },
+    { layout: 'scout', panes: { scout: scoutPane } },
+    { layout: 'docs', panes: { docs: docsPane } },
+    { layout: 'notes', panes: { notes: notesPane } },
+    { layout: 'shim', panes: { shim: shimPane } },
+    { layout: 'bench', panes: { bench: benchPane } },
+  ],
 };
 
 const card = (w: World, id: string) => w.groups[0].cards.find((c) => c.id === id)!;
-const pane = (w: World, id: string, i = 0) => w.tabs[id][i].claude;
+const pane = (w: World, id: string) => w.windows.find((x) => id in x.panes)!.panes[id];
+const claude = (w: World) => w.providers[0].block!;
 const sub = (w: World, i: number): Entry => card(w, 'atlas').subagents![i];
 const select = (w: World, id: string, at: number) => {
   w.selection = id;
@@ -222,6 +237,7 @@ export const livingCards: Scene<World> = {
   id: 'living-cards',
   label: 'Living cards',
   caption: 'Every card is live: context, cache, cost, subagents, and the compaction and keep-warm RimZ runs for you.',
+  timeLapse: true,
   durationMs: 18_000,
   keyFrameMs: 12_000,
   initial,
@@ -243,9 +259,9 @@ export const livingCards: Scene<World> = {
     tween(0, 10_000, 49 * MIN, 59 * MIN, (w, v) => (card(w, 'docs').cache!.ageSec = v)),
     tween(0, 18_000, 2 * HOUR + 10 * MIN, 2 * HOUR + 28 * MIN, (w, v) => (card(w, 'notes').cache!.ageSec = v)),
     // The Claude windows drain a little and count down.
-    tween(0, 18_000, 62, 57, (w, v) => (w.provider.budgets[0].remaining = v)),
-    tween(0, 18_000, 41 * MIN, 23 * MIN, (w, v) => (w.provider.budgets[0].resetSec = v)),
-    tween(0, 18_000, 3 * 24 * HOUR + 4 * HOUR, 3 * 24 * HOUR + 3 * HOUR + 42 * MIN, (w, v) => (w.provider.budgets[1].resetSec = v)),
+    tween(0, 18_000, 62, 57, (w, v) => (claude(w).budgets[0].remaining = v)),
+    tween(0, 18_000, 41 * MIN, 23 * MIN, (w, v) => (claude(w).budgets[0].resetSec = v)),
+    tween(0, 18_000, 3 * 24 * HOUR + 4 * HOUR, 3 * 24 * HOUR + 3 * HOUR + 42 * MIN, (w, v) => (claude(w).budgets[1].resetSec = v)),
   ],
   beats: [
     // 5 s: atlas reaches its point; the auto-compaction runs.
@@ -336,7 +352,7 @@ export const livingCards: Scene<World> = {
           tool('Update', 'src/api/rows.ts', 'Updated src/api/rows.ts with 3 additions and 2 removals'),
         );
         p.working = { verb: 'Editing', detail: '5m 02s · ↓ 3.4k tokens' };
-        const e = pane(w, 'atlas', 1);
+        const e = pane(w, 'atlas.explorer');
         e.lines.push(
           { kind: 'assistant', text: 'Six readers; two bypass the eviction hook: `src/api/rows.ts:41` and `src/jobs/warm.ts:88`.' },
           { kind: 'done', text: 'Worked for 3m 12s' },
