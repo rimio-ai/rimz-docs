@@ -14,7 +14,7 @@ import {
 } from '@/lib/shared';
 import { latestRelease } from '@/lib/versions';
 import { Gallery, InstallTabs, SceneTabs } from '@/components/landing/interactive';
-import { RoomDemo } from '@/components/landing/room-demo';
+import { Showcase } from '@/components/landing/showcase/showcase';
 import { DotField } from '@/components/landing/dot-field';
 import { agentMarks } from '@/components/landing/agent-logos';
 import { JsonLd } from '@/components/json-ld';
@@ -309,18 +309,14 @@ export default function HomePage() {
         </section>
 
         {/* ---------- the live room ---------- */}
-        <section className="wrap demo" aria-label="Interactive RimZ room">
+        <section className="showcase" id="showcase" aria-label="A RimZ room, simulated in your browser">
           <div className="fig-head">
             <span>
               <i aria-hidden="true" className="sq" />A live room, simulated in your browser
             </span>
             <span className="fig-hint">Click a card</span>
           </div>
-          <RoomDemo />
-          <p className="fig-cap">
-            Six agents across three worktrees. When one stops to ask, the cockpit counts it, and its pane is one click
-            away.
-          </p>
+          <Showcase />
         </section>
 
         {/* ---------- supported agents ---------- */}
