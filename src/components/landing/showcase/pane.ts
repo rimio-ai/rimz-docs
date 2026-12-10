@@ -1,6 +1,8 @@
+import { composeAgyPane } from './agy-pane.ts';
 import { composeClaudePane } from './claude-pane.ts';
 import type { Row } from './cells.ts';
 import { composeCodexPane } from './codex-pane.ts';
+import { composePiPane } from './pi-pane.ts';
 import type { Kind } from './palette.ts';
 
 // A work-area pane: the agent CLI's transcript as semantic lines, which each
@@ -11,7 +13,7 @@ export type PaneLine =
   | { kind: 'user'; text: string }
   | { kind: 'assistant'; text: string }
   | { kind: 'tool'; name: string; arg: string; result?: string[]; running?: boolean; diff?: DiffLine[] }
-  /** A grey indented note: a collapsed tool summary or a compaction notice. */
+  /** A grey note: a collapsed tool summary, a compaction notice, or shown reasoning (Antigravity's `○ Thought for …`, Pi's thinking). */
   | { kind: 'note'; text: string }
   /** The turn's closing line, such as `Brewed for 4s`. */
   | { kind: 'done'; text: string };
@@ -28,13 +30,30 @@ export type Pane = {
   lines: PaneLine[];
   /** The spinner line while a turn runs: verb and the parenthesised detail. */
   working?: { verb: string; detail: string };
-  /** Codex's status line: model and effort, and the session's diff. */
+  /** The status line's model and effort (Codex, Antigravity, Pi). */
   model?: string;
+  /** Codex's session diff in its status line. */
   diff?: string;
-  /** Codex's session banner, shown until the transcript scrolls it away. */
-  banner?: { version: string; cwd: string };
+  /** Antigravity's session name, in its footer. */
+  session?: string;
+  /** Pi's footer stats: tokens, cost and context, as `↑12k ↓3.4k $0.123 12.3%/400k (auto)`. */
+  stats?: string;
+  /** The session banner (Codex, Pi, Antigravity), shown until the transcript scrolls it away; Pi's footer keeps the directory. */
+  banner?: {
+    version: string;
+    cwd: string;
+    /** Antigravity's login and plan. */
+    account?: string;
+  };
+};
+
+const COMPOSERS: Record<Kind, typeof composeClaudePane> = {
+  claude: composeClaudePane,
+  codex: composeCodexPane,
+  antigravity: composeAgyPane,
+  pi: composePiPane,
 };
 
 export function composePane(pane: Pane, width: number, height: number, opts: { tick: number; active: boolean }): Row[] {
-  return pane.kind === 'codex' ? composeCodexPane(pane, width, height, opts) : composeClaudePane(pane, width, height, opts);
+  return COMPOSERS[pane.kind](pane, width, height, opts);
 }

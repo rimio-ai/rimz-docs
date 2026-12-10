@@ -4,15 +4,16 @@ import { test } from 'node:test';
 import { type Row, rowWidth } from './cells.ts';
 import { worldAt } from './engine.ts';
 import { FRAMES, G, HOUR_FACES } from './glyphs.ts';
-import { brand } from './palette.ts';
+import { brand, type Kind } from './palette.ts';
 import { composeRoom, ROOM_COLS, ROOM_ROWS } from './room.ts';
 import { livingCards } from './scenes/living-cards.ts';
+import { mixedCrew } from './scenes/mixed-crew.ts';
 import { teams } from './scenes/teams.ts';
 import { composeSidebar, SIDEBAR_COLS } from './sidebar.ts';
 
 const text = (row: Row) => row.map((s) => s.text).join('');
 
-const SCENES = [teams, livingCards];
+const SCENES = [teams, mixedCrew, livingCards];
 
 function sidebarAt(t: number, selection?: string, scene = livingCards) {
   const w = worldAt(scene, t);
@@ -61,7 +62,7 @@ test('each visible card is clickable and owns its own rows', () => {
 
 test('every figure, glyph, meter and bar explains itself on hover', () => {
   const figure = /[\u{e000}-\u{f8ff}\u{f0000}-\u{fffff}\u{2800}-\u{28ff}▁▃▄▅▆▇◉⇡⇣]/u;
-  for (const [scene, t] of [teams, livingCards].flatMap((s) => [2000, 8000, s.keyFrameMs, 15000].map((t) => [s, t] as const))) {
+  for (const [scene, t] of SCENES.flatMap((s) => [2000, 8000, s.keyFrameMs, 15000].map((t) => [s, t] as const))) {
     for (const row of sidebarAt(t, undefined, scene).rows) {
       for (const s of row) {
         const drawn = s.pixel && s.pixel.kind !== 'block';
@@ -135,6 +136,8 @@ test('a provider pick shows its block without reordering the rail, and each tab 
     [
       ['claude', rail, '─ Claude · w ─'],
       ['codex', rail, '─ Codex ─'],
+      ['antigravity', rail, '─ Antigravity ─'],
+      ['pi', rail, '─ Pi ─'],
     ],
   );
 });
@@ -147,4 +150,91 @@ test('the active border rings the selected pane only', () => {
   assert.equal(cellAt(rows[10], 117).fg, ACTIVE);
   assert.notEqual(cellAt(rows[40], 117).fg, ACTIVE, 'the reviewer edge below it is plain');
   assert.notEqual(cellAt(rows[10], 54).fg, ACTIVE, 'the planner edge is plain');
+});
+const crewAt = (t: number, provider?: Kind) => {
+  const w = worldAt(mixedCrew, t);
+  const { rows, hits } = composeSidebar(w, { height: ROOM_ROWS - 1, selection: w.selection, tick: 0, provider });
+  return { w, rows, lines: rows.map(text), hits, room: composeRoom(w, { t, selection: w.selection }).rows.map(text) };
+};
+
+test('the Mixed crew key frame shows all four native panes at once, tiled 2×2', () => {
+  const { room } = crewAt(mixedCrew.keyFrameMs);
+  const area = room.map((l) => [...l].slice(SIDEBAR_COLS).join(''));
+  const left = area.map((l) => [...l].slice(0, 64).join(''));
+  const right = area.map((l) => [...l].slice(64).join(''));
+  assert.match(area[0], /┳━━ claude \(@keen-otter\) ━+┳━━ codex \(@brisk-lark\) ━+$/);
+  assert.match(area[26], /┣━━ pi \(@quiet-fern\) ━+╋━━ antigravity \(@pale-comet\) ━+$/);
+  const top = (side: string[]) => side.slice(1, 26).join('\n');
+  const bottom = (side: string[]) => side.slice(27).join('\n');
+  assert.match(top(left), /⏵⏵ auto mode on/, 'Claude Code, top left');
+  assert.match(bottom(left), /↑38k ↓4\.6k R318k CH89\.1% \$0\.430 15\.3%\/400k \(auto\)  gpt-6\.2-sol/, "Pi's footer, bottom left");
+  assert.match(top(right), /GPT-6-Astra xhigh · Working · \+94 -7/, 'Codex, top right');
+  assert.match(bottom(right), /Antigravity CLI 1\.5\.28/, 'Antigravity, bottom right');
+  assert.match(bottom(right), /auto · rimz-reviewer-3f8c21a9d04e \(Gemini 4 Neon · xhigh\)/);
+});
+
+test('each selection beat leads the rail with its agent’s provider and shows that block', () => {
+  const expect: [number, string, RegExp][] = [
+    [0, 'planner', /Claude Max · v2\.1\.341/],
+    [3_000, 'research', /OpenAI API Key · v1\.9\.0/],
+    [6_800, 'coder', /ChatGPT Pro 200 · v0\.175\.0/],
+    [8_000, 'reviewer', /Google AI Ultra · v1\.5\.28/],
+    [11_000, 'planner', /Claude Max · v2\.1\.341/],
+  ];
+  for (const [t, id, header] of expect) {
+    const { w, lines } = crewAt(t);
+    assert.equal(w.selection, id, `t=${t}`);
+    assert.ok(lines.some((l) => header.test(l)), `t=${t}: ${header}`);
+  }
+  const reviewer = crewAt(8_000).lines;
+  assert.ok(reviewer.includes(' ─── Antigravity ──── Claude · w ──── Codex ──── Pi ─ '));
+  assert.ok(reviewer.some((l) => /^ +5h .*2h12m $/.test(l)) && reviewer.some((l) => /^ +7d .*5d01h $/.test(l)), 'Gemini 5h and 7d windows');
+});
+
+test('Pi on an API key drains a dollar budget, with no windows or credits', () => {
+  const { rows, lines } = crewAt(3_000);
+  const api = lines.findIndex((l) => /^ +api .* \$312 $/.test(l));
+  assert.ok(api > 0, 'the api row shows $312 left');
+  assert.ok(rows[api].some((s) => s.title === 'API budget: $312 of $500 left this month'));
+  assert.ok(!lines.some((l) => /^ +(5h|7d) /.test(l)), 'no subscription windows');
+  assert.ok(!lines.some((l) => l.includes('OpenAI API Key') && l.includes(G.autoCredit)), 'no reset credits');
+});
+
+test('every provider tab shows its block when picked', () => {
+  const headers: [Kind, RegExp][] = [
+    ['claude', /Claude Max · v2\.1\.341/],
+    ['codex', /ChatGPT Pro 200 · v0\.175\.0/],
+    ['antigravity', /Google AI Ultra · v1\.5\.28/],
+    ['pi', /OpenAI API Key · v1\.9\.0/],
+  ];
+  assert.deepEqual(crewAt(1_000).hits.tabs.map((h) => h.kind), ['claude', 'codex', 'antigravity', 'pi']);
+  for (const [kind, header] of headers) assert.ok(crewAt(1_000, kind).lines.some((l) => header.test(l)), kind);
+});
+
+test('the planner’s question turns its card to ? and the cockpit counts it, until it is answered', () => {
+  const card = (t: number) => {
+    const { lines, hits } = crewAt(t);
+    const { top, height } = hits.cards.find((h) => h.id === 'planner')!;
+    return { card: lines.slice(top, top + height), cockpit: lines.find((l) => l.includes(G.ask))! };
+  };
+  const before = card(10_900);
+  assert.ok(!before.card[0].includes(G.ask));
+  assert.ok(before.cockpit.includes(G.ask + ' 0'));
+  const asking = card(11_000);
+  assert.ok(asking.card[0].startsWith('▌' + G.ask + ' planner · '), 'the ? head');
+  assert.match(asking.card[1], /^▌  Stream rows, or buffer each page\? \+1 +▐$/);
+  assert.ok(asking.cockpit.includes(G.ask + ' 1'));
+  const answered = card(14_000);
+  assert.ok(!answered.card[0].includes(G.ask));
+  assert.match(answered.card[1], /ship streaming CSV export for the ledger/);
+  assert.ok(answered.cockpit.includes(G.ask + ' 0'));
+});
+
+test('the four CLIs message each other through RimZ', () => {
+  const at = (t: number) => crewAt(t).room.join('\n');
+  assert.ok(crewAt(400).lines.some((l) => l.includes(G.due + ' 1')), 'queued for research');
+  assert.match(at(800), /┃ Type: AGENT_MESSAGE .*\n.*┃ From: @planner, wants a reply/);
+  assert.match(at(6_000), /❯ Type: AGENT_MESSAGE.*\n.*From: @research/);
+  assert.match(at(6_800), /› Type: AGENT_MESSAGE.*\n.*From: @planner/);
+  assert.match(at(16_000), /From: @reviewer/);
 });

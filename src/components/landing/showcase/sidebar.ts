@@ -215,7 +215,7 @@ function cockpit(world: World): Row[] {
 
 type Bucket = 'ask' | 'failed' | 'paused' | 'done' | 'working' | 'sleeping' | 'idle';
 
-const bucketOf = (role: Role): Bucket => (role === 'idle' ? 'idle' : role === 'done' ? 'done' : 'working');
+const bucketOf = (role: Role): Bucket => (role === 'asking' ? 'ask' : role === 'idle' ? 'idle' : role === 'done' ? 'done' : 'working');
 
 /** labels/meters.rs::token_breakdown_spans: total, then input, output and cache reads. */
 function tokenSpans(t: Tokens, when: string): Row {
@@ -294,6 +294,7 @@ const NATURAL: Partial<Record<Role, string>> = {
   thinking: tone.clay,
   delegating: tone.clay,
   compacting: tone.meta,
+  asking: tone.warn,
   done: tone.good,
 };
 
@@ -302,6 +303,7 @@ const ROLE_TITLE: Record<Role, string> = {
   thinking: 'Thinking',
   delegating: 'Delegating: its subagents or waits hold the turn',
   compacting: 'Compacting its context',
+  asking: 'Waiting on you: it asked a question',
   idle: 'Idle',
   done: 'Done',
 };
@@ -309,6 +311,7 @@ const ROLE_TITLE: Record<Role, string> = {
 function head(role: Role, tick: number): string {
   if (role === 'idle') return G.idle;
   if (role === 'done') return G.done;
+  if (role === 'asking') return G.ask;
   const frames = [...FRAMES[role]];
   return frames[tick % frames.length];
 }
@@ -554,7 +557,7 @@ function dashboard(world: World, rail: Provider[], active: Kind): { rows: Row[];
   const block = shown.block;
   const art = (logo: boolean): Row => [
     logo && block
-      ? seg(' '.repeat(ART_CELLS), { pixel: { kind: 'logo', provider: active, halfRow: block.budgets.length === 2 }, title: shown.label.split(' · ')[0] })
+      ? seg(' '.repeat(ART_CELLS), { pixel: { kind: 'logo', provider: active, halfRow: block.budgets.length + (block.api ? 1 : 0) === 2 }, title: shown.label.split(' · ')[0] })
       : blank(ART_CELLS),
     blank(1),
   ];
@@ -569,6 +572,7 @@ function dashboard(world: World, rail: Provider[], active: Kind): { rows: Row[];
             [...art(true), ...providerHeader(block, active)],
             [...art(false), ...providerStats(block)],
             ...block.budgets.map((b) => [...art(false), ...budgetRow(b)]),
+            ...(block.api ? [[...art(false), ...apiRow(block.api)]] : []),
           ]
         : []),
       [],
@@ -601,6 +605,23 @@ function tabRail(rail: Provider[], active: Kind): { row: Row; tabs: { kind: Kind
     row.push(hair(gap + 1), chip, hair(1));
   }
   return { row: fit([...row, hair(CONTENT)], CONTENT), tabs };
+}
+
+/**
+ * provider.rs::extra_credits_bar_row: the month's cap drains toward $0, and the
+ * floored dollars left stand where a window's reset clock would.
+ */
+function apiRow({ capUsd, spentUsd }: { capUsd: number; spentUsd: number }): Row {
+  const left = Math.max(0, capUsd - spentUsd);
+  const remaining = left > 0 ? Math.max(1, Math.round((left / capUsd) * 100)) : 0;
+  const title = 'API budget: $' + Math.floor(left) + ' of $' + capUsd + ' left this month';
+  return [
+    seg('api', { fg: budgetTone(remaining), title }),
+    blank(1),
+    seg(' '.repeat(BUDGET_CELLS), { title, pixel: { kind: 'budget', spec: { cells: BUDGET_CELLS, remaining, fill: budgetTone(remaining) } } }),
+    blank(1),
+    seg(('$' + Math.floor(left)).padStart(8), { fg: tone.body, title }),
+  ];
 }
 
 /** provider.rs::reset_expiry_heat_amount: calm a week out, hot inside a day. */

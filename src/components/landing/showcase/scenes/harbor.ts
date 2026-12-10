@@ -35,10 +35,34 @@ const CODEX: Block = {
   budgets: [{ label: '7d', remaining: 71, windowSec: 7 * DAY, resetSec: 4 * DAY + 6 * HOUR }],
 };
 
+/** Antigravity reports its Gemini 5h and weekly windows and no reset credits (antigravity/usage.rs). */
+const ANTIGRAVITY: Block = {
+  plan: 'Google AI Ultra',
+  version: 'v1.5.28',
+  sessions: 12,
+  tokens: { total: 6_100_000, input: 5_600_000, output: 500_000, cacheRead: 88_000_000 },
+  usd: 61.4,
+  budgets: [
+    { label: '5h', remaining: 74, windowSec: 5 * HOUR, resetSec: 2 * HOUR + 12 * 60 },
+    { label: '7d', remaining: 66, windowSec: 7 * DAY, resetSec: 5 * DAY + HOUR },
+  ],
+};
+
+/** Pi on an OpenAI API key: no windows or credits, a $500 monthly cap with $312 left. */
+const PI: Block = {
+  plan: 'OpenAI API Key',
+  version: 'v1.9.0',
+  sessions: 19,
+  tokens: { total: 8_000_000, input: 7_000_000, output: 1_000_000, cacheRead: 142_000_000 },
+  usd: 188,
+  budgets: [],
+  api: { capUsd: 500, spentUsd: 188 },
+};
+
 /** The room's logins, in snapshot order. */
 export const PROVIDERS: Provider[] = [
   { kind: 'claude', label: 'Claude · w', block: CLAUDE },
   { kind: 'codex', label: 'Codex', block: CODEX },
-  { kind: 'antigravity', label: 'Antigravity' },
-  { kind: 'pi', label: 'Pi' },
+  { kind: 'antigravity', label: 'Antigravity', block: ANTIGRAVITY },
+  { kind: 'pi', label: 'Pi', block: PI },
 ];

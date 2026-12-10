@@ -5,7 +5,7 @@ import type { Pane } from './pane.ts';
 // scene sets facts (tokens, ages, roles), never colours or glyphs.
 
 /** The card head: RimZ's lead role (labels/glyphs.rs::agent_role). */
-export type Role = 'working' | 'thinking' | 'delegating' | 'compacting' | 'idle' | 'done';
+export type Role = 'working' | 'thinking' | 'delegating' | 'compacting' | 'asking' | 'idle' | 'done';
 
 export type Context =
   /** A real reading of the latest call; cache reads are the rest of `tokens`. */
@@ -100,6 +100,8 @@ export type Block = {
   tokens: Tokens;
   usd: number;
   budgets: Budget[];
+  /** An API key's monthly dollar cap: the `api` row drains toward $0 (provider.rs::extra_credits_bar_row). */
+  api?: { capUsd: number; spentUsd: number };
 };
 
 export type Totals = Tokens & { sessions: number; usd: number };
