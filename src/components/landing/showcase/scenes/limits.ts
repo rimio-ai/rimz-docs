@@ -67,7 +67,7 @@ function accounts(): AccountBlock[] {
       kind: 'claude',
       product: 'Claude',
       version: claudeBlock.version,
-      spend: '$1,284.50 spent in 7d (shared by default, work)',
+      spend: '$1,765.71 spent in 7d (shared by default, work)',
       logins: [
         { marker: 'new', name: 'default', plan: 'Claude Pro', windows: { '5h': reading(100, 5 * HOUR), '7d': reading(71, 7 * DAY, 2 * DAY + 9 * HOUR - sec) }, extra: 'off', agents: 0 },
         {
@@ -86,21 +86,21 @@ function accounts(): AccountBlock[] {
       kind: 'codex',
       product: 'Codex',
       version: codexBlock.version,
-      spend: '$412.30 spent in 7d',
+      spend: '$485.20 spent in 7d',
       logins: [{ name: 'default', plan: codexBlock.plan, windows: { '5h': 'no limit', ...windows(codexBlock.budgets) }, extra: 'off', credits: '3 · 1 exp 23d04h', agents: 1 }],
     },
     {
       kind: 'antigravity',
       product: 'Antigravity',
       version: agyBlock.version,
-      spend: '$148.60 spent in 7d',
+      spend: '$188.51 spent in 7d',
       logins: [{ name: 'default', plan: agyBlock.plan, windows: windows(agyBlock.budgets), agents: 0 }],
     },
     {
       kind: 'pi',
       product: 'Pi',
       version: piBlock.version,
-      spend: '$61.20 spent in 7d',
+      spend: '$79.88 spent in 7d',
       logins: [{ name: 'default', plan: piBlock.plan, windows: {}, extra: '$' + piBlock.api!.spentUsd.toFixed(2) + ' used', agents: 0 }],
     },
   ];

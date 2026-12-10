@@ -517,20 +517,20 @@ test('Limits: the shell shows the redeem in rimz stats --assists and every login
   const accounts = lines.lastIndexOf('$ rimz accounts');
   assert.ok(accounts > assists);
   assert.deepEqual(lines.slice(accounts + 1), [
-    'Claude · v2.1.341 · $1,284.50 spent in 7d (shared by default, work)',
+    'Claude · v2.1.341 · $1,765.71 spent in 7d (shared by default, work)',
     '   NAME     LABEL  PLAN        5h LEFT       7d LEFT              Fable LEFT          EXTRA LEFT  RESET CREDITS  AGENTS',
     '○  default         Claude Pro  100% · ready   71% · 2d08h · 0.4x  –                   off         -              -',
     '●  work     w      Claude Max  100% · ready  100% · 3d03h · 0.0x  42% · 3d03h · 1.1x  off         1 · exp 6d05h  2',
     '',
-    'Codex · v0.175.0 · $412.30 spent in 7d',
+    'Codex · v0.175.0 · $485.20 spent in 7d',
     '   NAME     PLAN             5h LEFT   7d LEFT             EXTRA LEFT  RESET CREDITS     AGENTS',
     '   default  ChatGPT Pro 200  no limit  71% · 4d06h · 0.7x  off         3 · 1 exp 23d04h  1',
     '',
-    'Antigravity · v1.5.28 · $148.60 spent in 7d',
+    'Antigravity · v1.5.28 · $188.51 spent in 7d',
     '   NAME     PLAN             5h LEFT             7d LEFT             AGENTS',
     '   default  Google AI Ultra  74% · 2h12m · 0.5x  66% · 5d01h · 1.2x  -',
     '',
-    'Pi · v1.9.0 · $61.20 spent in 7d',
+    'Pi · v1.9.0 · $79.88 spent in 7d',
     '   NAME     PLAN            EXTRA LEFT    AGENTS',
     '   default  OpenAI API Key  $188.00 used  -',
     '',
@@ -622,4 +622,17 @@ test('Stats: rimz stats reflows to a tablet’s and a phone’s pane, its paired
       assert.ok(row(right) > row(left), `${size.cols}x${size.rows}: ${right} sits under ${left}`);
     }
   }
+});
+
+test('Limits and Stats agree: each provider’s 7d spend in rimz accounts is its row in the 7-day Providers table, and they sum to W:', () => {
+  const providers = statsAt(5_000).lines;
+  const accounts = limitsAt(limits.keyFrameMs).shell;
+  let week = 0;
+  for (const provider of ['Claude', 'Codex', 'Antigravity', 'Pi']) {
+    const shown = providers.map((l) => l.match(new RegExp('█ ' + provider + ' +(\\$[\\d,]+)'))?.[1]).find(Boolean);
+    const spent = Number(accounts.find((l) => l.startsWith(provider + ' · '))!.match(/ \$([\d,.]+) spent in 7d/)![1].replace(/,/g, ''));
+    assert.equal('$' + Math.round(spent).toLocaleString('en-US'), shown, provider);
+    week += spent;
+  }
+  assert.equal(week.toFixed(2), '2519.30');
 });
