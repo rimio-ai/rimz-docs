@@ -9,11 +9,12 @@ import { composeRoom, ROOM_COLS, ROOM_ROWS, TICK_MS } from './room.ts';
 import { limits } from './scenes/limits.ts';
 import { livingCards } from './scenes/living-cards.ts';
 import { mixedCrew } from './scenes/mixed-crew.ts';
+import { stats } from './scenes/stats.ts';
 import { teams } from './scenes/teams.ts';
 import { workflows } from './scenes/workflows.ts';
 import { SIDEBAR_COLS } from './sidebar.ts';
 
-const SCENES = [teams, mixedCrew, livingCards, workflows, limits];
+const SCENES = [teams, mixedCrew, livingCards, workflows, limits, stats];
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 

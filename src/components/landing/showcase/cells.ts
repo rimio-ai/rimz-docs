@@ -9,8 +9,8 @@ export type Pixel =
   | { kind: 'meter'; spec: MeterSpec }
   | { kind: 'budget'; spec: BudgetSpec }
   | { kind: 'logo'; provider: Kind; halfRow: boolean }
-  /** A block element (▌ ▐ ▎ 🮇) as a full-height bar: `x` and `w` in eighths of a cell. */
-  | { kind: 'block'; x: number; w: number }
+  /** A block element (▌ ▐ ▎ 🮇 ▁ █) as a solid bar: `x` and `w` in eighths of a cell, `h` in eighths of the row from its foot (all of it when absent). */
+  | { kind: 'block'; x: number; w: number; h?: number }
   /** Heavy box-drawing arms (━ ┃ ┳): horizontal ones run through every cell of the segment. */
   | { kind: 'box'; left?: boolean; right?: boolean; up?: boolean; down?: boolean };
 

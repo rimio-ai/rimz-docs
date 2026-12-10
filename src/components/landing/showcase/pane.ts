@@ -4,6 +4,7 @@ import type { Row } from './cells.ts';
 import { composeCodexPane } from './codex-pane.ts';
 import { composePiPane } from './pi-pane.ts';
 import { composeShellPane, type ShellPane } from './shell-pane.ts';
+import { composeStatsPane, type StatsPane } from './stats-pane.ts';
 import type { Kind } from './palette.ts';
 
 // A work-area pane: the agent CLI's transcript as semantic lines, which each
@@ -48,8 +49,8 @@ export type Pane = {
   };
 };
 
-/** Any pane a window holds: an agent's, or the user's shell. */
-export type WindowPane = Pane | ShellPane;
+/** Any pane a window holds: an agent's, the user's shell, or the dashboard tab's `rimz stats`. */
+export type WindowPane = Pane | ShellPane | StatsPane;
 
 const COMPOSERS: Record<Kind, typeof composeClaudePane> = {
   claude: composeClaudePane,
@@ -60,5 +61,6 @@ const COMPOSERS: Record<Kind, typeof composeClaudePane> = {
 
 export function composePane(pane: WindowPane, width: number, height: number, opts: { tick: number; active: boolean }): Row[] {
   if (pane.kind === 'shell') return composeShellPane(pane, width, height);
+  if (pane.kind === 'stats') return composeStatsPane(pane, width, height);
   return COMPOSERS[pane.kind](pane, width, height, opts);
 }

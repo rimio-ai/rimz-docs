@@ -4,12 +4,13 @@ import { test } from 'node:test';
 import { type Row, rowWidth } from './cells.ts';
 import { worldAt } from './engine.ts';
 import { FRAMES, G, HOUR_FACES } from './glyphs.ts';
-import { brand, type Kind } from './palette.ts';
+import { brand, tone, type Kind } from './palette.ts';
 import { composePane } from './pane.ts';
 import { composeRoom, ROOM_COLS, ROOM_ROWS, windowRects } from './room.ts';
 import { limits } from './scenes/limits.ts';
 import { livingCards } from './scenes/living-cards.ts';
 import { mixedCrew } from './scenes/mixed-crew.ts';
+import { stats } from './scenes/stats.ts';
 import { teams } from './scenes/teams.ts';
 import { workflows } from './scenes/workflows.ts';
 import { composeSidebar, SIDEBAR_COLS } from './sidebar.ts';
@@ -17,7 +18,7 @@ import type { World } from './world.ts';
 
 const text = (row: Row) => row.map((s) => s.text).join('');
 
-const SCENES = [teams, mixedCrew, livingCards, workflows, limits];
+const SCENES = [teams, mixedCrew, livingCards, workflows, limits, stats];
 
 test('every open pane starts with history at t=0 and at the key frame, not an empty top', () => {
   for (const scene of SCENES) {
@@ -141,7 +142,7 @@ test('the Teams key frame: the reviewer delegates while the pipeline sits on Rev
 test('each stage flip to another seat lands as a STAGE notice in its pane, and the seats message each other', () => {
   const userLines = (w: World, id: string) => {
     const p = w.windows[0].panes[id];
-    return p.kind === 'shell' ? [] : p.lines.filter((l) => l.kind === 'user').map((l) => l.text);
+    return p.kind === 'shell' || p.kind === 'stats' ? [] : p.lines.filter((l) => l.kind === 'user').map((l) => l.text);
   };
   const flips: string[] = [];
   let before = worldAt(teams, 0);
@@ -492,4 +493,75 @@ test('Limits: the shell shows the redeem in rimz stats --assists and every login
     '● next launch from here (this room)   ○ new rooms',
     '$',
   ]);
+});
+
+const statsAt = (t: number) => {
+  const w = worldAt(stats, t);
+  const { rows } = composeRoom(w, { t, selection: w.selection });
+  const [r] = windowRects(w, 'dashboard').rects;
+  const left = SIDEBAR_COLS + r.x;
+  const pane = rows.slice(r.y, r.y + r.h);
+  const lines = pane.map((l) => [...text(l)].slice(left, left + r.w).join(''));
+  const sidebar = rows.map((l) => [...text(l)].slice(0, SIDEBAR_COLS).join(''));
+  /** Each cell's foreground in pane row `i`. */
+  const tones = (i: number) => pane[i].flatMap((s) => [...s.text].map(() => s.fg)).slice(left, left + r.w);
+  return { rows, lines, sidebar, tones, line: (re: RegExp) => lines.findIndex((l) => re.test(l)) };
+};
+
+test('Stats: the dashboard tab holds rimz stats in the source’s order, a 113-column frame centred in the pane', () => {
+  const { rows, lines, sidebar, line } = statsAt(stats.keyFrameMs);
+  assert.match(text(rows[0]), /┳━━ rimz ━+$/);
+  assert.equal(rows[0].find((s) => s.text === ' rimz ')?.fg, tone.muted, 'a pane with no RimZ title shows its command, muted');
+  assert.ok(lines.every((l) => !l.slice(0, 6).trim() && !l.slice(6 + 113).trim()), 'six columns either side');
+  const order = [
+    /The control room for your coding agents/,
+    /^ +Token activity/,
+    /Less · ░ ▒ ▓ █ More +\d+ active days since Dec 15 2025 · streak \d+ days · busiest /,
+    /Today \$412 +· +\[ 7 days \$2,519 \] +· +30 days \$10,413 +· +52 weeks \$[\d,]+/,
+    /Spend per day · last 7 days/,
+    /^ +Models +HIT +TOK\/S +TOKENS/,
+    /^ +Teams \$[\d,]+ +AGENT-TIME +Providers +HIT +SESSIONS/,
+    /^ +Agents \$[\d,]+ · no owner \$[\d,]+ +Subagents \$[\d,]+/,
+    /^ +Assists {2}3 kinds · rimz stats --assists +←\/→ range · t\/w\/m\/y jump · r reload/,
+  ].map(line);
+  assert.ok(order.every((at, i) => at >= 0 && (!i || at > order[i - 1])), order.join(' '));
+  assert.ok(lines[order[0] - 6].includes('██████╗ ██╗███╗   ███╗  ███████╗'), 'the wordmark heads the frame');
+  assert.equal(order[order.length - 1], lines.findLastIndex((l) => l.trim()), 'the key hint closes the frame');
+  assert.ok(sidebar.some((l) => /^ +W: .*\b448\b.* \$2,519\.30 $/.test(l)) && sidebar.some((l) => /^ +M: .*\b1870\b.* \$10,412\.80 $/.test(l)), 'the rail agrees with W: and M:');
+  const cards = sidebar.filter((l) => / (planner|coder|reviewer|steward) · /.test(l));
+  assert.equal(cards.length, 4);
+  assert.ok(cards.every((l) => !Object.values(FRAMES).join('').includes([...l][1])), 'every card rests');
+});
+
+test('Stats: the range steps Today → 52 weeks on its beats, redrawing the chart and tables while the frame holds still', () => {
+  const views: [number, RegExp, RegExp, string][] = [
+    [4_900, /\[ Today \$412 \]/, /Spend per hour · today +today \$412 so far · ~\$\d+ by midnight · █ yesterday \$\d+/, '23'],
+    [5_000, /\[ 7 days \$2,519 \]/, /Spend per day · last 7 days +↑\d+% vs prior 7 days/, 'today'],
+    [9_000, /\[ 30 days \$10,413 \]/, /Spend per day · last 30 days +↑\d+% vs prior 30 days/, 'today'],
+    [13_000, /\[ 52 weeks \$[\d,]+ \]/, /Spend per week · last 52 weeks/, 'now'],
+  ];
+  const frames = views.map(([t]) => statsAt(t));
+  const models = (s: ReturnType<typeof statsAt>) => s.lines.slice(s.line(/^ +Models /) + 1, s.line(/^ +Teams /) - 1);
+  views.forEach(([t, rail, title, last], i) => {
+    const s = frames[i];
+    assert.ok(s.line(rail) >= 0 && s.line(title) >= 0, `t=${t}`);
+    assert.ok(s.lines[s.line(/\$0 └─/)].trimEnd().endsWith(' ' + last), `t=${t}: the axis ends on ${last}`);
+    assert.deepEqual(models(s).map((l) => l.match(/█ (.+?) {2,}/)![1]).sort(), ['Astra 6', 'Fable 5.2', 'Neon 4', 'Opus 5.5', 'Other', 'Sol 6.2']);
+    for (const provider of ['Claude', 'Codex', 'Antigravity', 'Pi']) assert.ok(s.lines.some((l) => l.includes('█ ' + provider + ' ')), `t=${t} ${provider}`);
+    for (const head of [/^ +Models /, /^ +Teams /, /^ +Agents /, /^ +Assists /]) assert.equal(s.line(head), frames[0].line(head), `t=${t}: ${head} stays put`);
+  });
+  assert.equal(new Set(frames.map((s) => models(s).join('\n'))).size, 4, 'each range has its own figures');
+  assert.ok(frames[3].lines.some((l) => /^ +Teams \$[\d,]+ · roles since Sep 01 /.test(l)), 'the year reaches back before roles were recorded');
+});
+
+test('Stats: today’s hour bars rise one every 80 ms on a fixed axis', () => {
+  const risen = (t: number) => {
+    const s = statsAt(t);
+    const floor = s.line(/\$0 └─/) - 1;
+    const bars = Object.values(brand).concat(tone.alarm);
+    return { gutter: s.lines.slice(s.line(/Spend per hour/) + 1, floor + 1).map((l) => l.slice(0, 13)), runs: s.tones(floor).map((fg) => (bars.includes(fg!) ? '█' : ' ')).join('').trim().split(/ +/).filter(Boolean).length };
+  };
+  const rising = [0, 400, 1_200, 4_900].map(risen);
+  assert.deepEqual(rising.map((r) => r.runs), [0, 5, 15, 15]);
+  assert.ok(rising.every((r) => r.gutter.join() === rising[0].gutter.join()), 'the ticks hold while the bars rise');
 });

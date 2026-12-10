@@ -93,8 +93,12 @@ function PixelPart({ p }: { p: Pixel }) {
           <PixelLogo kind={p.provider} />
         </span>
       );
-    case 'block':
-      return <span className="px-block" style={{ left: (p.x / 8) * 100 + '%', width: (p.w / 8) * 100 + '%' }} />;
+    case 'block': {
+      // A gradient paints a partial block: moving its box counts as a layout shift, and clipping it seams the rows.
+      const empty = ((8 - (p.h ?? 8)) / 8) * 100;
+      const background = empty ? 'linear-gradient(transparent ' + empty + '%, currentColor 0)' : undefined;
+      return <span className="px-block" style={{ left: (p.x / 8) * 100 + '%', width: (p.w / 8) * 100 + '%', background }} />;
+    }
     case 'box':
       return <BoxLines {...p} />;
   }

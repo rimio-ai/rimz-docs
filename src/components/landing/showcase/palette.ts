@@ -79,6 +79,13 @@ export function blend(from: string, to: string, amount: number): string {
   return fromLab([0, 1, 2].map((i) => p[i] + (q[i] - p[i]) * amount) as Lab);
 }
 
+/** theme/oklab.rs::chromatic_distance: how far apart two colours' hue and chroma sit, lightness ignored. */
+export function chromaticDistance(left: string, right: string): number {
+  const [, a, b] = toLab(left);
+  const [, c, d] = toLab(right);
+  return Math.hypot(a - c, b - d);
+}
+
 /** theme/oklab.rs::lift_lightness: shift OKLab lightness, holding hue and chroma. */
 export function lift(hex: string, amount: number): string {
   const [L, a, b] = toLab(hex);
