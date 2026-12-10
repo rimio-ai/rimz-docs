@@ -64,9 +64,10 @@ export function composeRoom(world: World, { t, selection, provider }: { t: numbe
   const titles = new Map<string, Row>();
   for (const p of rects) {
     const pane = panes[p.id];
+    // options.rs::pane_border_format: a pane with no RimZ title shows its command, muted.
     const label: Row =
       pane.kind === 'shell'
-        ? [seg(' ' + pane.title + ' ', { fg: tone.body })]
+        ? [seg(' ' + pane.title + ' ', { fg: tone.muted })]
         : pane.team
           ? [seg(' ' + pane.team, { fg: tone.meta }), seg(' · ' + pane.title + ' ', { fg: brand[pane.kind] })]
           : [seg(' ' + pane.title + ' ', { fg: brand[pane.kind] })];
