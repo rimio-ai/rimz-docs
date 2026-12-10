@@ -151,6 +151,7 @@ function countdown(sec: number): string {
 /** theme/fmt.rs::run_duration: one unit under an hour, then hours and minutes, then days and hours. */
 function runDuration(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
+  if (s < 60) return s + 's';
   if (s < 3600) return Math.floor(s / 60) + 'm';
   if (s < 86400) return Math.floor(s / 3600) + 'h' + String(Math.floor((s % 3600) / 60)).padStart(2, '0') + 'm';
   return Math.floor(s / 86400) + 'd' + String(Math.floor((s % 86400) / 3600)).padStart(2, '0') + 'h';

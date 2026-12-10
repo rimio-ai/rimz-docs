@@ -109,7 +109,7 @@ const RAIL_CODEX = ' ─── Codex ──── Claude · w ──── Antig
 
 test('the Teams key frame: the reviewer delegates while the pipeline sits on Review', () => {
   const { lines } = linesAt(teams.keyFrameMs);
-  assert.ok(lines.some((l) => /^▎  forge ● ● ● ◉ Review 0m ○ ○ +14m🮇$/.test(l)), 'pipeline on Review');
+  assert.ok(lines.some((l) => /^▎  forge ● ● ● ◉ Review 2s ○ ○ +14m🮇$/.test(l)), 'pipeline on Review');
   const band = lines.findIndex((l) => l.includes(G.subagents + ' subagents (2)'));
   assert.ok(band > 0 && lines[band].startsWith('▌'), 'the selected reviewer carries the band');
   assert.match(lines[band + 1], / explorer · trace rounding call sites +\$0\.\d\d▐$/);
@@ -124,7 +124,7 @@ test('each hand-off queues on the recipient card, then lands in its pane', () =>
   const due = G.due + ' 1';
   assert.ok(!linesAt(2_900).lines.some((l) => l.includes(due)));
   assert.ok(linesAt(3_200).lines.some((l) => l.includes(due) && l.includes('implement the checkout tax plan')), 'queued for the coder');
-  assert.ok(linesAt(3_200).lines.some((l) => l.includes('forge ● ● ◉ Implement 0m ○ ○ ○')));
+  assert.ok(linesAt(3_200).lines.some((l) => l.includes('forge ● ● ◉ Implement 0s ○ ○ ○')));
   assert.ok(!linesAt(3_700).lines.some((l) => l.includes(due)), 'delivered');
 
   const coder = linesAt(4_000);

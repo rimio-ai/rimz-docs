@@ -174,6 +174,9 @@ export const teams: Scene<World> = {
   keyFrameMs: 12_000,
   initial,
   tweens: [
+    // Each stage's clock counts from 0s on its first visit.
+    tween(3_000, 10_000, 0, 7, (w, v) => (pipeline(w).stageSec = v)),
+    tween(10_000, 19_000, 0, 9, (w, v) => (pipeline(w).stageSec = v)),
     tween(3_600, 10_000, 0, 6.4, (w, v) => {
       const p = pane(w, 'coder');
       if (p.working) p.working.detail = Math.floor(v) + 's';
