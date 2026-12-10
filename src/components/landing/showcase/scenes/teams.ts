@@ -1,7 +1,8 @@
 import type { Scene } from '../engine.ts';
-import type { Pane, PaneLine } from '../pane.ts';
-import type { Card, Context, Entry, World } from '../world.ts';
+import type { Pane } from '../pane.ts';
+import type { Card, Entry, World } from '../world.ts';
 import { MONTH, PROVIDERS, WEEK, WORKSPACE } from './harbor.ts';
+import { card, envelope, last, measured, pane, select, tween } from './script.ts';
 
 // Scene 1, Teams: the shipped forge team (examples/teams/forge/forge.md) takes
 // one change through its stages on lane checkout-tax. The planner hands the
@@ -11,14 +12,6 @@ import { MONTH, PROVIDERS, WEEK, WORKSPACE } from './harbor.ts';
 
 const MIN = 60;
 const HOUR = 3600;
-
-const measured = (tokens: number, write: number, fresh: number, output: number): Context => ({ kind: 'measured', tokens, write, fresh, output });
-
-/** address.rs::header: the envelope RimZ types ahead of a message. */
-const envelope = (from: string, body: string, reply = false): PaneLine => ({
-  kind: 'user',
-  text: 'Type: AGENT_MESSAGE\nFrom: ' + from + (reply ? ', wants a reply' : '') + '\nContent:\n' + body,
-});
 
 const PLAN_MSG = 'plan.md is ready: read it and implement.';
 const REVIEW_MSG = 'Implemented per-line rounding; tax tests are green. Please review.';
@@ -167,22 +160,10 @@ const initial: World = {
   ],
 };
 
-const card = (w: World, id: string) => w.groups.flatMap((g) => g.cards).find((c) => c.id === id)!;
-const pane = (w: World, id: string) => w.windows.find((x) => id in x.panes)!.panes[id];
 const pipeline = (w: World) => w.groups[0].pipeline!;
 const sub = (w: World, i: number): Entry => card(w, 'reviewer').subagents![i];
 
-const select = (w: World, id: string, at: number) => {
-  w.selection = id;
-  w.selectionAt = at;
-};
-
 const stage = (w: World, index: number, owner: string) => Object.assign(pipeline(w), { stage: index, owner, stageSec: 0 });
-
-const tween = (from: number, to: number, a: number, b: number, set: (w: World, v: number) => void) => ({ from, to, a, b, set });
-
-/** The last tool line in a pane, to finish a running call. */
-const last = (p: Pane) => p.lines[p.lines.length - 1] as Extract<PaneLine, { kind: 'tool' }>;
 
 export const teams: Scene<World> = {
   id: 'teams',

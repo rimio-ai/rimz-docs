@@ -1,7 +1,8 @@
 import type { Scene } from '../engine.ts';
 import type { Pane, PaneLine } from '../pane.ts';
-import type { Card, Context, Entry, World } from '../world.ts';
+import type { Card, Entry, World } from '../world.ts';
 import { MONTH, PROVIDERS, WEEK, WORKSPACE } from './harbor.ts';
+import { card, measured, pane, select, tween } from './script.ts';
 
 // Scene 3, Living cards: four solo Claude agents on one lane, each showing a
 // harness behaviour on its card (time-lapse, one second per minute of cache
@@ -14,14 +15,6 @@ const HOUR = 3600;
 
 /** config/harness.rs::DEFAULT_COMPACT_INSTRUCTION, the brief RimZ types after /compact. */
 const COMPACT_BRIEF = "Summarize the transcript inside <summary></summary> tags. Include relevant information in the summary such that this conversation will be continued by a new context window without needing to redo work or be reprovided with relevant constraints or context. Be sure to preserve: (1) any difficulties or problems that came up, and how they were handled or resolved; (2) any possibilities, options, or approaches that were raised, tried, or set aside, and why; (3) anything that was asked for, decided, agreed, ruled out, or established as a preference, constraint, or boundary — stated exactly; (4) exactly where things stand now — what has been covered, settled, or completed so far; (5) anything still open, unresolved, promised, or expected to happen next; (6) specific details that would be hard to reconstruct — names, numbers, dates, exact wording, links or references — kept exactly. Be complete on these even at the cost of length; keep everything else concise. Weight the two voices differently: keep what the user said, asked for, shared, or established carefully and close to their own words; your own explanations and reasoning can be condensed much further, to what they concluded or produced — as long as nothing in the six items above is dropped.";
-
-const measured = (tokens: number, write: number, fresh: number, output: number): Context => ({
-  kind: 'measured',
-  tokens,
-  write,
-  fresh,
-  output,
-});
 
 const tool = (name: string, arg: string, result: string): PaneLine => ({ kind: 'tool', name, arg, result: [result] });
 
@@ -216,17 +209,8 @@ const initial: World = {
   ],
 };
 
-const card = (w: World, id: string) => w.groups[0].cards.find((c) => c.id === id)!;
-const pane = (w: World, id: string) => w.windows.find((x) => id in x.panes)!.panes[id];
 const claude = (w: World) => w.providers[0].block!;
 const sub = (w: World, i: number): Entry => card(w, 'atlas').subagents![i];
-const select = (w: World, id: string, at: number) => {
-  w.selection = id;
-  w.selectionAt = at;
-};
-
-/** A value moving from a to b over [from, to] ms. */
-const tween = (from: number, to: number, a: number, b: number, set: (w: World, v: number) => void) => ({ from, to, a, b, set });
 
 const setTokens = (id: string) => (w: World, v: number) => {
   const ctx = card(w, id).context;
