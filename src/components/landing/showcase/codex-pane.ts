@@ -109,10 +109,19 @@ function lineRows(line: PaneLine, width: number, tick: number): Row[] {
           ...results.flatMap((r) => wrap(r, width - 4).map((l) => [blank(4), dim(l)])),
         ];
       }
-      if (line.arg) head.push(blank(1), ...argument(line.name, line.arg));
       const kids = results.flatMap((r, i) =>
         wrap(r, width - 4).map((l, j) => [i === 0 && j === 0 ? dim('  └ ') : blank(4), ...child(line.name, l)]),
       );
+      // A command too long for the head line wraps under a bar, two lines at most, then a count of the rest.
+      if (line.name === 'Ran' && cells(verb) + 3 + cells(line.arg) > width) {
+        const call = verb + ' ' + line.arg;
+        const [first] = wrap(call, width - 2);
+        const more = wrap(call.slice(first.length).trimStart(), width - 4);
+        head.push(...argument(line.name, first.slice(verb.length)));
+        const bars = more.length > 3 ? [...more.slice(0, 2), '… +' + (more.length - 2) + ' lines'] : more;
+        return [head, ...bars.map((l): Row => [dim('  │ '), ...argument(line.name, l)]), ...kids];
+      }
+      if (line.arg) head.push(blank(1), ...argument(line.name, line.arg));
       return [head, ...kids, ...(line.diff ? diffRows(line.diff, width) : [])];
     }
     case 'note':

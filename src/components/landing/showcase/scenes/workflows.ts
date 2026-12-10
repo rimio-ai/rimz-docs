@@ -3,7 +3,7 @@ import type { Pane } from '../pane.ts';
 import type { LoopList, ShellPane, WorkflowRun } from '../shell-pane.ts';
 import type { Card, Trigger, World } from '../world.ts';
 import { MONTH, PROVIDERS, WEEK, WORKSPACE } from './harbor.ts';
-import { card, measured, pane, select, shell, tween } from './script.ts';
+import { card, measured, notice, pane, select, shell, tween } from './script.ts';
 
 // Scene 4, Workflows (time-lapse, two minutes a second, from 01:44): a `ship`
 // run's coder step works on cursor-fix while the steward that started it waits
@@ -21,12 +21,14 @@ const lapsed = (ms: number) => (ms / 1000) * LAPSE;
 const RUN_ID = 'wf_019e9a4c71d070008000000000000014';
 
 /** harness/schedule/runner/prompt.rs::wait_line: a timer self-wait's wake. */
-const WAKE = 'Type: WAIT\nFrom: @rimz\nContent:\nwaited 30m [watch-quiet-fern]';
+const WAKE = notice('WAIT', 'waited 30m [watch-quiet-fern]');
 
 /** launcher/workflow_host.rs::report_message: the run's end, to the agent that started it. */
-const REPORT =
-  'Type: WORKFLOW_REPORT\nFrom: @rimz\nContent:\nworkflow run ' + RUN_ID + ' (ship) ended done\n' +
-  'checkout /home/dev/code/harbor-worktrees/cursor-fix on branch cursor-fix\nhistory: rimz workflow show ' + RUN_ID;
+const REPORT = notice(
+  'WORKFLOW_REPORT',
+  'workflow run ' + RUN_ID + ' (ship) ended done\n' +
+    'checkout /home/dev/code/harbor-worktrees/cursor-fix on branch cursor-fix\nhistory: rimz workflow show ' + RUN_ID,
+);
 
 const steward: Card = {
   id: 'steward',
@@ -300,7 +302,7 @@ export const workflows: Scene<World> = {
         c.role = 'working';
         c.triggers = c.triggers!.filter((t) => t.kind !== 'timer');
         const p = pane(w, 'watcher');
-        p.lines.push({ kind: 'user', text: WAKE });
+        p.lines.push(WAKE);
         p.working = { verb: 'Working', detail: '0s' };
       },
     },
@@ -366,7 +368,7 @@ export const workflows: Scene<World> = {
         s.triggers = [];
         s.cache = undefined;
         const p = pane(w, 'steward');
-        p.lines.push({ kind: 'user', text: REPORT });
+        p.lines.push(REPORT);
         p.working = { verb: 'Reading', detail: '3s · ↓ 0.4k tokens' };
       },
     },

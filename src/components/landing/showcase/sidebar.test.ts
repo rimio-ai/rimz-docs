@@ -12,6 +12,7 @@ import { mixedCrew } from './scenes/mixed-crew.ts';
 import { teams } from './scenes/teams.ts';
 import { workflows } from './scenes/workflows.ts';
 import { composeSidebar, SIDEBAR_COLS } from './sidebar.ts';
+import type { World } from './world.ts';
 
 const text = (row: Row) => row.map((s) => s.text).join('');
 
@@ -125,7 +126,7 @@ const RAIL_CODEX = ' ─── Codex ──── Claude · w ──── Antig
 
 test('the Teams key frame: the reviewer delegates while the pipeline sits on Review', () => {
   const { lines } = linesAt(teams.keyFrameMs);
-  assert.ok(lines.some((l) => /^▎  forge ● ● ● ◉ Review 2s ○ ○ +14m🮇$/.test(l)), 'pipeline on Review');
+  assert.ok(lines.some((l) => /^▎  forge ● ● ● ◉ Review 1s ○ ○ +14m🮇$/.test(l)), 'pipeline on Review');
   const band = lines.findIndex((l) => l.includes(G.subagents + ' subagents (2)'));
   assert.ok(band > 0 && lines[band].startsWith('▌'), 'the selected reviewer carries the band');
   assert.match(lines[band + 1], / explorer · trace rounding call sites +\$0\.\d\d▐$/);
@@ -136,27 +137,37 @@ test('the Teams key frame: the reviewer delegates while the pipeline sits on Rev
   assert.match(room[26], /┣━━ forge · reviewer \(@calm-ridge\) ━+$/);
 });
 
-test('each hand-off queues on the recipient card, then lands in its pane', () => {
-  const due = G.due + ' 1';
-  assert.ok(!linesAt(2_900).lines.some((l) => l.includes(due)));
-  assert.ok(linesAt(3_200).lines.some((l) => l.includes(due) && l.includes('implement the checkout tax plan')), 'queued for the coder');
-  assert.ok(linesAt(3_200).lines.some((l) => l.includes('forge ● ● ◉ Implement 0s ○ ○ ○')));
-  assert.ok(!linesAt(3_700).lines.some((l) => l.includes(due)), 'delivered');
+test('each stage flip to another seat lands as a STAGE notice in its pane, and the seats message each other', () => {
+  const userLines = (w: World, id: string) => {
+    const p = w.windows[0].panes[id];
+    return p.kind === 'shell' ? [] : p.lines.filter((l) => l.kind === 'user').map((l) => l.text);
+  };
+  const flips: string[] = [];
+  let before = worldAt(teams, 0);
+  for (let t = 100; t <= teams.durationMs; t += 100) {
+    const w = worldAt(teams, t);
+    const [from, to] = [before.groups[0].pipeline!, w.groups[0].pipeline!];
+    if (to.stage !== from.stage) {
+      const head = from.stages[from.stage] + ' -> ' + to.stages[to.stage];
+      flips.push(head);
+      const landed = userLines(w, to.owner).slice(userLines(before, to.owner).length);
+      if (to.owner === from.owner) assert.deepEqual(landed, [], head + ': a seat flipping to its own stage wakes nobody');
+      else assert.ok(landed.some((l) => l.startsWith('Type: STAGE\nFrom: @rimz\nContent:\n') && l.includes(' flipped the stage ' + head + '. ')), head);
+    }
+    before = w;
+  }
+  assert.deepEqual(flips, ['Plan -> Implement', 'Implement -> Review', 'Review -> Submit']);
+  const end = worldAt(teams, teams.durationMs);
+  assert.ok(userLines(end, 'planner').some((l) => l.startsWith('Type: AGENT_MESSAGE\nFrom: @coder, wants a reply\n')), 'the coder asks the planner');
+  assert.ok(userLines(end, 'coder').some((l) => l.startsWith('Type: AGENT_MESSAGE\nFrom: @planner\n')), 'the planner answers');
 
   const coder = linesAt(4_000);
   assert.equal(coder.w.selection, 'coder');
   assert.ok(coder.lines.includes(RAIL_CODEX), 'the selected agent\'s provider leads the rail');
   assert.ok(coder.lines.some((l) => l.includes('ChatGPT Pro 200 · v0.175.0')));
-  assert.match(roomAt(4_000).map(text).join('\n'), /› Type: AGENT_MESSAGE +┃?\n.*From: @planner/);
-
-  const reviewer = linesAt(10_600);
-  assert.equal(reviewer.w.selection, 'reviewer');
-  assert.ok(reviewer.lines.includes(RAIL_CLAUDE));
-  assert.match(roomAt(10_600).map(text).join('\n'), /❯ Type: AGENT_MESSAGE.*\n.*From: @coder/);
-
-  assert.ok(linesAt(16_000).lines.some((l) => l.includes(G.done + ' done (2)  $0.62')), 'both subagents done');
-  assert.ok(linesAt(16_800).lines.some((l) => l.includes(due)), 'the nit queues for the coder');
-  assert.match(roomAt(17_200).map(text).join('\n'), /From: @reviewer, wants a reply/);
+  assert.ok(coder.lines.some((l) => l.includes('forge ● ● ◉ Implement 1s ○ ○ ○')));
+  assert.match(roomAt(4_000).map(text).join('\n'), /› Type: STAGE +┃?\n.*From: @rimz/);
+  assert.equal(linesAt(10_400).w.selection, 'reviewer');
 });
 
 test('a provider pick shows its block without reordering the rail, and each tab hit sits on its chip', () => {

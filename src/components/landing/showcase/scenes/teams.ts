@@ -1,21 +1,50 @@
 import type { Scene } from '../engine.ts';
-import type { Pane } from '../pane.ts';
+import type { Pane, PaneLine } from '../pane.ts';
 import type { Card, Entry, World } from '../world.ts';
 import { MONTH, PROVIDERS, WEEK, WORKSPACE } from './harbor.ts';
-import { card, envelope, last, measured, pane, select, tool, tween } from './script.ts';
+import { card, envelope, last, measured, notice, pane, select, tool, tween } from './script.ts';
 
 // Scene 1, Teams: the shipped forge team (examples/teams/forge/forge.md) takes
-// one change through its stages on lane checkout-tax. The planner hands the
-// plan to the Codex coder, the coder hands the change to the reviewer, and the
-// reviewer fans out two subagents and sends back a nit. Each hand-off is a
-// RimZ message: queued on the recipient's card, then typed into its pane.
+// one change through its stages on lane checkout-tax. Each hand-off is a stage
+// flip, which RimZ delivers to the next stage's owner as a STAGE notice. The
+// coder finds a case the plan missed and asks the Plan owner, who amends the
+// plan and pings back: the seats' own messages. The reviewer fans out two
+// subagents, finds the change clear and flips itself on to Submit.
 
 const MIN = 60;
 const HOUR = 3600;
 
-const PLAN_MSG = 'plan-notes.md is ready: read it and implement.';
-const REVIEW_MSG = 'Implemented per-line rounding; tax tests are green. Please review.';
-const NIT_MSG = 'Approved with one nit: name the rounding mode (half-even) in round.ts, then reply.';
+const STAGES = ['Explore', 'Plan', 'Implement', 'Review', 'Submit', 'Reflect'];
+
+/** Seats as RimZ names them in prose: role, then the session's own name (address.rs::handle_with_name). */
+const PLANNER = '@planner (@tidy-heron)';
+const CODER = '@coder (@bold-quill)';
+const REVIEWER = '@reviewer (@calm-ridge)';
+
+/** The flip notes forge.md prescribes; Submit has none, so its note is ours. */
+const PLAN_NOTE = 'plan ready in .rimz/team/plan-notes.md; agreed scope recorded';
+const REVIEW_NOTE = 'implementation committed; report in .rimz/team/implement-notes.md';
+const SUBMIT_NOTE = 'review clear; one advisory for the PR body';
+
+const QUESTION = 'invoice.ts re-totals stored invoices with taxFor, so rounding per line moves old invoices by a cent. Keep invoices on order-total rounding?';
+const AMENDED = 'plan amended at .rimz/team/plan-notes.md:18-26, re-read before step 3';
+
+const flip = (to: string, note: string) => 'rimz teams flip ' + to + ' "' + note + '"';
+
+/** cli/teams/flip.rs::run: what a flip prints back to the seat that ran it. */
+const receipt = (by: string, from: string, to: string, owner: string) => [
+  'Flipped ' + from + ' -> ' + to + ' by ' + by + '  (forge#checkout-tax · checkout-tax)',
+  '  ' + [...STAGES, 'Done'].map((s) => (s === to ? '[' + s + ']' : s)).join(' → '),
+  '  owner    ' + owner,
+];
+
+/** team_stage.rs::stage_open_body: the notice the new owner gets; a seat that is not the leader also gets the leader line. */
+const stageOpen = (by: string, from: string, to: string, note: string): PaneLine =>
+  notice(
+    'STAGE',
+    by + ' flipped the stage ' + from + ' -> ' + to + '. ' + to + ' is yours: pick it up from .rimz/team/blackboard.md.\n\nNote: ' + note +
+      '\n\nYour report goes in your stage file and anything for the user to @planner; end the turn with the flip and no pane text.',
+  );
 
 const planner: Card = {
   id: 'planner',
@@ -84,7 +113,7 @@ const plannerPane: Pane = {
   kind: 'claude',
   team: 'forge',
   lines: [
-    { kind: 'user', text: 'You lead the forge team on checkout-tax: explore, plan, then hand the plan to @coder.' },
+    { kind: 'user', text: 'You lead the forge team on checkout-tax: explore, plan, then flip the plan to @coder.' },
     { kind: 'assistant', text: 'Ready for the request.' },
     { kind: 'done', text: 'Brewed for 4s' },
     {
@@ -111,9 +140,9 @@ const coderPane: Pane = {
   kind: 'codex',
   team: 'forge',
   lines: [
-    { kind: 'user', text: 'You code for the forge team on checkout-tax. Wait for @planner to hand you the plan.' },
+    { kind: 'user', text: 'You code for the forge team on checkout-tax. Wait for @planner to flip the plan to Implement.' },
     { kind: 'tool', name: 'Explored', arg: '', result: ['Read blackboard.md', 'Read explore-notes.md'] },
-    { kind: 'assistant', text: 'Ready. I have the board and the explore notes, and will start when @planner hands me the plan.' },
+    { kind: 'assistant', text: 'Ready. I have the board and the explore notes, and will start when Implement opens.' },
     { kind: 'done', text: 'Worked for 9s • Dec 10 at 2:01 PM' },
   ],
   banner: { version: 'v0.175.0', cwd: '~/code/harbor-worktrees/checkout-tax' },
@@ -126,10 +155,10 @@ const reviewerPane: Pane = {
   kind: 'claude',
   team: 'forge',
   lines: [
-    { kind: 'user', text: 'You review for the forge team on checkout-tax. Wait for @coder to hand you the change.' },
+    { kind: 'user', text: 'You review for the forge team on checkout-tax. Wait for @coder to flip the change to Review.' },
     { kind: 'note', text: 'Read 2 files' },
     tool('Bash', 'git log --oneline -1 main', 'a41c9e2 fix(cart): keep currency on empty carts'),
-    { kind: 'assistant', text: 'Ready. I have the board and the explore notes, and will review against .rimz/team/plan-notes.md when @coder sends the change.' },
+    { kind: 'assistant', text: 'Ready. I have the board and the explore notes, and will review against .rimz/team/plan-notes.md when Review opens.' },
     { kind: 'done', text: 'Brewed for 9s' },
   ],
 };
@@ -184,37 +213,63 @@ const sub = (w: World, i: number): Entry => card(w, 'reviewer').subagents![i];
 
 const stage = (w: World, index: number, owner: string) => Object.assign(pipeline(w), { stage: index, owner, stageSec: 0 });
 
+/** A seat ends its turn: idle, its cache warm, the spinner gone and the turn's closing line. */
+const rest = (w: World, id: string, done: string) => {
+  const c = card(w, id);
+  c.role = 'idle';
+  c.cache = { ageSec: 0, ttlSec: HOUR };
+  const p = pane(w, id);
+  p.lines.push({ kind: 'done', text: done });
+  p.working = undefined;
+};
+
+/** A message or notice lands in a resting seat's pane and starts its turn. */
+const wake = (w: World, id: string, line: PaneLine, role: Card['role'], working: Pane['working']) => {
+  const c = card(w, id);
+  c.role = role;
+  c.cache = undefined;
+  const p = pane(w, id);
+  p.lines.push(line);
+  p.working = working;
+};
+
 export const teams: Scene<World> = {
   id: 'teams',
   label: 'Teams',
-  caption: 'A forge team plans, builds and reviews one change in its own worktree, and the seats message each other.',
-  summary: 'A RimZ room: the sidebar lists a planner, a Codex coder and a reviewer on lane checkout-tax with their stage track, costs and context, and their three panes show each agent at work.',
+  caption: 'A forge team takes one change through its stages in its own worktree: each flip hands the next stage to its seat, and the coder and planner message each other when the plan misses a case.',
+  summary: 'A RimZ room: the sidebar lists a planner, a Codex coder and a reviewer on lane checkout-tax with their stage track, costs and context; their panes show each stage flip arrive and a question and answer between the coder and the planner.',
   durationMs: 19_000,
   keyFrameMs: 12_000,
   initial,
   tweens: [
     // Each stage's clock counts from 0s on its first visit.
-    tween(3_000, 10_000, 0, 7, (w, v) => (pipeline(w).stageSec = v)),
-    tween(10_000, 19_000, 0, 9, (w, v) => (pipeline(w).stageSec = v)),
-    tween(3_600, 10_000, 0, 6.4, (w, v) => {
+    tween(3_000, 10_400, 0, 7.4, (w, v) => (pipeline(w).stageSec = v)),
+    tween(10_400, 17_200, 0, 6.8, (w, v) => (pipeline(w).stageSec = v)),
+    tween(17_200, 19_000, 0, 1.8, (w, v) => (pipeline(w).stageSec = v)),
+    tween(3_000, 6_200, 0, 3.2, (w, v) => {
       const p = pane(w, 'coder');
       if (p.working) p.working.detail = Math.floor(v) + 's';
     }),
-    tween(3_600, 10_000, 0.21, 1.94, (w, v) => (card(w, 'coder').usd = v)),
-    tween(3_600, 10_000, 29_000, 97_000, (w, v) => {
+    tween(7_400, 10_400, 0, 3, (w, v) => {
+      const p = pane(w, 'coder');
+      if (p.working) p.working.detail = Math.floor(v) + 's';
+    }),
+    tween(3_000, 10_400, 0.21, 1.94, (w, v) => (card(w, 'coder').usd = v)),
+    tween(3_000, 10_400, 29_000, 97_000, (w, v) => {
       const ctx = card(w, 'coder').context;
       if (ctx.kind === 'measured') ctx.tokens = Math.round(v);
     }),
+    tween(5_800, 7_800, 1.12, 1.31, (w, v) => (card(w, 'planner').usd = v)),
     tween(11_200, 16_000, 0, 0.19, (w, v) => (sub(w, 0).usd = v)),
     tween(11_200, 16_000, 0, 0.43, (w, v) => (sub(w, 1).usd = v)),
     tween(11_200, 16_000, 0, 5, (w, v) => {
       sub(w, 0).runtimeSec = v;
       sub(w, 1).runtimeSec = v;
     }),
-    tween(11_200, 16_000, 0.38, 1.21, (w, v) => (card(w, 'reviewer').usd = v)),
+    tween(10_400, 17_200, 0.38, 1.21, (w, v) => (card(w, 'reviewer').usd = v)),
   ],
   beats: [
-    // The planner writes the plan and hands it to the coder.
+    // The planner writes the plan and flips Implement to the coder.
     {
       at: 1_500,
       apply: (w) => {
@@ -224,48 +279,64 @@ export const teams: Scene<World> = {
         p.working = { verb: 'Pondering', detail: '6m 20s · ↓ 4.0k tokens' };
       },
     },
+    { at: 2_400, apply: (w) => pane(w, 'planner').lines.push({ ...tool('Bash', flip('Implement', PLAN_NOTE)), running: true }) },
+    // The coder rests, so RimZ sends the STAGE notice at once.
     {
       at: 3_000,
       apply: (w) => {
-        pane(w, 'planner').lines.push({ kind: 'note', text: 'Called rimz' });
-        card(w, 'coder').due = 1;
+        Object.assign(last(pane(w, 'planner')), { running: false, result: receipt(PLANNER, 'Plan', 'Implement', CODER + ', sent now') });
         stage(w, 2, 'coder');
+        wake(w, 'coder', stageOpen(PLANNER, 'Plan', 'Implement', PLAN_NOTE), 'working', { verb: 'Working', detail: '0s' });
       },
     },
-    {
-      at: 3_400,
-      apply: (w) => {
-        const c = card(w, 'planner');
-        c.role = 'idle';
-        c.cache = { ageSec: 0, ttlSec: HOUR };
-        const p = pane(w, 'planner');
-        p.lines.push({ kind: 'assistant', text: 'The plan is in `.rimz/team/plan-notes.md`, and @coder has it.' }, { kind: 'done', text: 'Brewed for 6m 22s' });
-        p.working = undefined;
-      },
-    },
-    // Delivered: the envelope lands in the Codex pane and the coder starts.
-    {
-      at: 3_600,
-      apply: (w) => {
-        const c = card(w, 'coder');
-        c.due = 0;
-        c.role = 'working';
-        const p = pane(w, 'coder');
-        p.lines.push(envelope('@planner', PLAN_MSG));
-        p.working = { verb: 'Working', detail: '0s' };
-      },
-    },
+    { at: 3_400, apply: (w) => rest(w, 'planner', 'Brewed for 6m 22s') },
     { at: 4_000, apply: (w) => select(w, 'coder', 4_000) },
     {
-      at: 4_800,
-      apply: (w) => pane(w, 'coder').lines.push({ kind: 'tool', name: 'Explored', arg: '', result: ['Read plan-notes.md'], running: true }),
+      at: 4_600,
+      apply: (w) => pane(w, 'coder').lines.push({ kind: 'tool', name: 'Explored', arg: '', result: ['Read blackboard.md, plan-notes.md'], running: true }),
     },
     {
-      at: 5_600,
-      apply: (w) => Object.assign(last(pane(w, 'coder')), { running: false, result: ['Read plan-notes.md', 'Read round.ts', 'Search taxFor in src'] }),
+      at: 5_200,
+      apply: (w) => Object.assign(last(pane(w, 'coder')), { running: false, result: ['Read blackboard.md, plan-notes.md', 'Read round.ts, invoice.ts'] }),
+    },
+    // The plan missed stored invoices: the coder asks the Plan owner and rests.
+    {
+      at: 5_800,
+      apply: (w) => {
+        pane(w, 'coder').lines.push({
+          kind: 'tool',
+          name: 'Ran',
+          arg: 'rimz message @planner --reply-wanted "' + QUESTION + '"',
+          result: ['sent to ' + PLANNER + ' (msg_5c1d8e20)'],
+        });
+        wake(w, 'planner', envelope('@coder', QUESTION, true), 'thinking', { verb: 'Pondering', detail: '1s · ↓ 0.1k tokens' });
+      },
     },
     {
-      at: 6_400,
+      at: 6_200,
+      apply: (w) => {
+        pane(w, 'coder').lines.push({ kind: 'assistant', text: 'Asked @planner whether stored invoices keep order-total rounding; resting until the plan is amended.' });
+        rest(w, 'coder', 'Worked for 3s • Dec 10 at 2:12 PM');
+      },
+    },
+    // The Plan owner amends the plan and steers the coder back to it.
+    {
+      at: 6_800,
+      apply: (w) => {
+        card(w, 'planner').role = 'working';
+        pane(w, 'planner').lines.push(tool('Update', '.rimz/team/plan-notes.md', 'Updated .rimz/team/plan-notes.md with 7 additions and 2 removals'));
+      },
+    },
+    {
+      at: 7_400,
+      apply: (w) => {
+        pane(w, 'planner').lines.push(tool('Bash', 'rimz message --steer @coder "' + AMENDED + '"', 'sent to ' + CODER + ' (msg_7a02f3b9)'));
+        wake(w, 'coder', envelope('@planner', AMENDED), 'working', { verb: 'Working', detail: '0s' });
+      },
+    },
+    { at: 7_800, apply: (w) => rest(w, 'planner', 'Brewed for 38s') },
+    {
+      at: 8_400,
       apply: (w) => {
         const p = pane(w, 'coder');
         p.lines.push({
@@ -282,48 +353,25 @@ export const teams: Scene<World> = {
         p.diff = '+48 -12';
       },
     },
+    { at: 9_000, apply: (w) => pane(w, 'coder').lines.push({ kind: 'tool', name: 'Ran', arg: 'pnpm test tax', running: true }) },
     {
-      at: 7_400,
-      apply: (w) => pane(w, 'coder').lines.push({ kind: 'tool', name: 'Ran', arg: 'pnpm test tax', running: true }),
-    },
-    {
-      at: 8_800,
+      at: 9_600,
       apply: (w) => Object.assign(last(pane(w, 'coder')), { running: false, result: ['✓ src/tax/round.test.ts (38 tests) 412ms', 'Tests  38 passed (38)'] }),
     },
-    // The coder hands the change to the reviewer.
+    // The coder flips Review to the reviewer and ends its turn with no pane text.
+    { at: 10_000, apply: (w) => pane(w, 'coder').lines.push({ kind: 'tool', name: 'Ran', arg: flip('Review', REVIEW_NOTE), running: true }) },
     {
-      at: 10_000,
+      at: 10_400,
       apply: (w) => {
-        pane(w, 'coder').lines.push({
-          kind: 'tool',
-          name: 'Called',
-          arg: 'rimz.message({"to":"@reviewer","text":"' + REVIEW_MSG + '"})',
-          running: true,
-        });
-        card(w, 'reviewer').due = 1;
+        Object.assign(last(pane(w, 'coder')), { running: false, result: receipt(CODER, 'Implement', 'Review', REVIEWER + ', sent now') });
+        rest(w, 'coder', 'Worked for 3s • Dec 10 at 2:14 PM');
         stage(w, 3, 'reviewer');
+        wake(w, 'reviewer', stageOpen(CODER, 'Implement', 'Review', REVIEW_NOTE), 'thinking', { verb: 'Mulling', detail: '1s · ↓ 0.2k tokens' });
+        select(w, 'reviewer', 10_400);
       },
     },
-    {
-      at: 10_600,
-      apply: (w) => {
-        const p = pane(w, 'coder');
-        Object.assign(last(p), { running: false, result: ['{"messages":[{"message_id":"msg_3e9a07c4","status":"sent","to":"@reviewer"}]}'] });
-        p.lines.push({ kind: 'assistant', text: 'Rounded per line in `taxFor`; 38 tax tests pass. Sent to @reviewer.' }, { kind: 'done', text: 'Worked for 7s • Dec 10 at 2:14 PM' });
-        p.working = undefined;
-        const c = card(w, 'coder');
-        c.role = 'idle';
-        const r = card(w, 'reviewer');
-        r.due = 0;
-        r.role = 'thinking';
-        r.cache = undefined;
-        const rp = pane(w, 'reviewer');
-        rp.lines.push(envelope('@coder', REVIEW_MSG));
-        rp.working = { verb: 'Mulling', detail: '1s · ↓ 0.2k tokens' };
-        select(w, 'reviewer', 10_600);
-      },
-    },
-    // The reviewer fans out two subagents.
+    // The tree gates the pass; then the reviewer fans out two subagents.
+    { at: 10_800, apply: (w) => pane(w, 'reviewer').lines.push(tool('Bash', 'git status --short', '(No content)')) },
     {
       at: 11_200,
       apply: (w) => {
@@ -335,13 +383,12 @@ export const teams: Scene<World> = {
         ];
         const p = pane(w, 'reviewer');
         p.lines.push(
-          { kind: 'assistant', text: 'I will trace every caller of `taxFor` and run the full gate in parallel.' },
+          { kind: 'assistant', text: 'The tree is clean. I will trace every caller of `taxFor` and run the full gate in parallel.' },
           { kind: 'note', text: 'Called rimz 2 times' },
         );
         p.working = { verb: 'Mulling', detail: '6s · ↓ 1.1k tokens' };
       },
     },
-    // Both report; the reviewer sends one nit back and asks for a reply.
     {
       at: 16_000,
       apply: (w) => {
@@ -353,28 +400,23 @@ export const teams: Scene<World> = {
         });
       },
     },
+    // Clear, with one advisory for the PR body: the reviewer owns Submit too, so its flip wakes nobody.
     {
       at: 16_600,
       apply: (w) => {
         const p = pane(w, 'reviewer');
-        p.lines.push({ kind: 'note', text: 'Called rimz' }, { kind: 'assistant', text: 'Approved with one nit; asked @coder to name the rounding mode.' }, { kind: 'done', text: 'Baked for 6s' });
-        p.working = undefined;
-        const r = card(w, 'reviewer');
-        r.role = 'idle';
-        r.cache = { ageSec: 0, ttlSec: HOUR };
-        card(w, 'coder').due = 1;
+        p.lines.push(tool('Write', '.rimz/team/review-notes.md', 'Wrote 22 lines to .rimz/team/review-notes.md'), { ...tool('Bash', flip('Submit', SUBMIT_NOTE)), running: true });
       },
     },
     {
       at: 17_200,
       apply: (w) => {
-        const c = card(w, 'coder');
-        c.due = 0;
-        c.role = 'working';
-        const p = pane(w, 'coder');
-        p.lines.push(envelope('@reviewer', NIT_MSG, true));
-        p.working = { verb: 'Working', detail: '0s' };
+        const p = pane(w, 'reviewer');
+        Object.assign(last(p), { running: false, result: receipt(REVIEWER, 'Review', 'Submit', 'you, carry on') });
+        p.working = { verb: 'Composing', detail: '8s · ↓ 1.6k tokens' };
+        stage(w, 4, 'reviewer');
       },
     },
+    { at: 18_000, apply: (w) => pane(w, 'reviewer').lines.push({ kind: 'note', text: 'Read 4 files' }) },
   ],
 };

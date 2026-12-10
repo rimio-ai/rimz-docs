@@ -89,14 +89,15 @@ export function pin(left: Row, right: Row, width: number): Row {
 export function wrap(text: string, width: number): string[] {
   const out: string[] = [];
   for (const para of text.split('\n')) {
-    let line = '';
-    for (const word of para.split(' ')) {
-      const next = line ? line + ' ' + word : word;
+    const indent = para.length - para.trimStart().length;
+    let line = para.slice(0, indent);
+    for (const word of para.slice(indent).split(' ')) {
+      const next = line.trim() ? line + ' ' + word : line + word;
       if (cells(next) <= width) {
         line = next;
         continue;
       }
-      if (line) out.push(line);
+      if (line.trim()) out.push(line);
       line = word;
       while (cells(line) > width) {
         out.push([...line].slice(0, width).join(''));
