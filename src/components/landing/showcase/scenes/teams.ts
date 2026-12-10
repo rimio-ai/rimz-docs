@@ -169,6 +169,7 @@ export const teams: Scene<World> = {
   id: 'teams',
   label: 'Teams',
   caption: 'A forge team plans, builds and reviews one change in its own worktree, and the seats message each other.',
+  summary: 'A RimZ room: the sidebar lists a planner, a Codex coder and a reviewer on lane checkout-tax with their stage track, costs and context, and their three panes show each agent at work.',
   durationMs: 19_000,
   keyFrameMs: 12_000,
   initial,

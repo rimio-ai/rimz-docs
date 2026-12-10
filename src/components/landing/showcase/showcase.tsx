@@ -41,12 +41,14 @@ function useOnScreen(ref: React.RefObject<HTMLElement | null>) {
 /**
  * The tour's clock. `run` counts scene starts, so a pick made during one run
  * lapses when the scene restarts. Autoplay advances scene by scene until the
- * visitor picks a tab; a picked scene plays once and holds its last frame
- * while `t` keeps counting for the spinners.
+ * visitor takes over (picks a tab, a card or a provider, or focuses the room);
+ * then the scene plays once and holds its last frame while `t` keeps counting
+ * for the spinners.
  */
 type Play = { index: number; t: number; auto: boolean; started: boolean; run: number };
 
-function advance(play: Play, action: { pick: number } | 'tick'): Play {
+function advance(play: Play, action: { pick: number } | 'tick' | 'hold'): Play {
+  if (action === 'hold') return play.auto ? { ...play, auto: false } : play;
   if (action !== 'tick') return { index: action.pick, t: 0, auto: false, started: true, run: play.run + 1 };
   // The server drew the first scene's key frame; the tour itself starts from 0.
   if (!play.started) return { ...play, t: 0, started: true, run: play.run + 1 };
@@ -55,12 +57,18 @@ function advance(play: Play, action: { pick: number } | 'tick'): Play {
   return { ...play, index: (play.index + 1) % SCENES.length, t: 0, run: play.run + 1 };
 }
 
+/** Rows and cells to CSS lengths in the room's own units. */
+const rowsOf = (n: number) => 'calc(var(--rh) * ' + n + ')';
+const cellsOf = (n: number) => 'calc(var(--cw) * ' + n + ')';
+
 /**
- * The room replica: scenes played on a 180×52 cell grid under a strip of
- * scene tabs. The server renders the first scene's key frame; the clock runs
- * only while the room is in view and motion is allowed. Clicking a card
- * selects it, and clicking a provider tab shows that provider, until the
- * scene next moves the selection, as a real sidebar click does.
+ * The room replica: scenes played on a 180×52 cell grid under the scene tabs.
+ * The server renders the first scene's key frame; the clock runs only while
+ * the room is in view and motion is allowed. Clicking a card selects it, and
+ * clicking a provider tab shows that provider, until the scene next moves the
+ * selection, as a real sidebar click does. The grid is a picture to assistive
+ * tech; a button over each card and provider tab, one tab stop with arrow
+ * keys between them, gives the keyboard the same picks.
  */
 export function Showcase() {
   const roomRef = useRef<HTMLDivElement>(null);
@@ -71,6 +79,7 @@ export function Showcase() {
   const [pick, setPick] = useState<{ id: string; at: number; run: number } | null>(null);
   const [providerPick, setProviderPick] = useState<{ kind: Kind; from?: Kind; at: number; run: number } | null>(null);
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
+  const [roving, setRoving] = useState<string | null>(null);
 
   useEffect(() => {
     if (!running) return;
@@ -103,6 +112,16 @@ export function Showcase() {
   const clock = reduced ? scene.keyFrameMs : play.t;
   const { rows, hits } = useMemo(() => composeRoom(world, { t: clock, selection, provider }), [world, clock, selection, provider]);
 
+  const pickCard = (id: string) => {
+    dispatch('hold');
+    setPick({ id, at: t, run: play.run });
+    if (kindOf(id) !== providerPick?.from) setProviderPick(null);
+  };
+  const pickProvider = (kind: Kind) => {
+    dispatch('hold');
+    setProviderPick({ kind, from: selectedKind, at: t, run: play.run });
+  };
+
   const target = (e: React.MouseEvent<HTMLElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     const col = Math.floor(((e.clientX - box.left) / box.width) * ROOM_COLS);
@@ -114,17 +133,37 @@ export function Showcase() {
     return card && { card: card.id };
   };
 
+  // The room's buttons in reading order: the cards top to bottom, then the provider tabs.
+  const keys = [
+    ...hits.cards.map((h) => ({ key: 'card:' + h.id, label: h.label, pressed: h.id === selection, pick: () => pickCard(h.id), box: { top: h.top, left: 0, width: SIDEBAR_COLS, height: h.height } })),
+    ...hits.tabs.map((h) => ({ key: 'tab:' + h.kind, label: h.label, pressed: h.kind === (provider ?? selectedKind), pick: () => pickProvider(h.kind), box: { top: h.top, left: h.left, width: h.width, height: 1 } })),
+  ];
+  const stop = keys.find((k) => k.key === roving) ?? keys.find((k) => k.pressed) ?? keys[0];
+  const onKeysKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const from = keys.findIndex((k) => k.key === roving);
+    const last = keys.length - 1;
+    let next: number;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = from === last ? 0 : from + 1;
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = from <= 0 ? last : from - 1;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = last;
+    else return;
+    e.preventDefault();
+    e.currentTarget.querySelectorAll<HTMLElement>('button')[next]?.focus();
+  };
+
   const ids = SCENES.map((s) => s.id);
   const pickScene = (id: string) => dispatch({ pick: ids.indexOf(id) });
-  const fill = (i: number) => (reduced || !play.started || i > play.index ? 0 : i < play.index ? 1 : Math.min(1, play.t / scene.durationMs));
+  // Autoplay shows its progress in the pill; a visitor's pick has none to show.
+  const progress = play.auto && play.started && !reduced ? Math.min(1, play.t / scene.durationMs) : 0;
 
   return (
-    <>
-      <div className="fig-head sc-head">
-        <span>
-          <i aria-hidden="true" className="sq" />A live room, simulated in your browser
-        </span>
-        <div className="sc-tabs-box">
+    <div className="sc-frame">
+      <div className="sc-fig">
+        <div className="fig-head sc-head">
+          <span>
+            <i aria-hidden="true" className="sq" />A live room, simulated in your browser
+          </span>
           <div
             aria-label="Scenes"
             className="sc-tabs"
@@ -133,7 +172,13 @@ export function Showcase() {
             ref={listRef}
             role="tablist"
           >
-            {pill && <span aria-hidden="true" className="sc-pill" style={{ left: pill.left, width: pill.width }} />}
+            {pill && (
+              <span
+                aria-hidden="true"
+                className="sc-pill"
+                style={{ width: pill.width, transform: 'translateX(' + pill.left + 'px)', '--p': progress } as React.CSSProperties}
+              />
+            )}
             {SCENES.map((s, i) => (
               <button
                 aria-controls="sc-panel"
@@ -150,18 +195,10 @@ export function Showcase() {
               </button>
             ))}
           </div>
-          <div aria-hidden="true" className="sc-progress">
-            {SCENES.map((s, i) => (
-              <i key={s.id}>
-                <b style={{ transform: 'scaleX(' + fill(i) + ')' }} />
-              </i>
-            ))}
-          </div>
+          <span className="fig-hint">Click a card · hover any glyph</span>
         </div>
-        <span className="fig-hint">Click a card</span>
-      </div>
-      <div aria-describedby="sc-caption" aria-labelledby={'sc-tab-' + scene.id} id="sc-panel" role="tabpanel">
-        <div className="sc-frame">
+        <div aria-describedby="sc-caption" aria-labelledby={'sc-tab-' + scene.id} id="sc-panel" role="tabpanel">
+          <p className="sr-only">{scene.summary}</p>
           <div className="sc-room" ref={roomRef}>
             <div className="sc-bar" aria-hidden="true">
               <span className="lights">
@@ -171,31 +208,49 @@ export function Showcase() {
               </span>
               <span className="sc-title">{world.workspace} — rimz</span>
             </div>
-            <div
-              className={'sc-grid' + (play.run ? ' sc-fade' : '')}
-              aria-hidden="true"
-              key={play.run}
-              onClick={(e) => {
-                const hit = target(e);
-                if (hit?.tab) setProviderPick({ kind: hit.tab, from: selectedKind, at: t, run: play.run });
-                else if (hit?.card) {
-                  setPick({ id: hit.card, at: t, run: play.run });
-                  if (kindOf(hit.card) !== providerPick?.from) setProviderPick(null);
-                }
-              }}
-              onMouseMove={(e) => {
-                e.currentTarget.style.cursor = target(e) ? 'pointer' : '';
-              }}
-            >
-              <CellGrid rows={rows} />
+            <div className="sc-screen">
+              <div
+                className={'sc-grid' + (play.run ? ' sc-fade' : '')}
+                aria-hidden="true"
+                key={play.run}
+                onClick={(e) => {
+                  const hit = target(e);
+                  if (hit?.tab) pickProvider(hit.tab);
+                  else if (hit?.card) pickCard(hit.card);
+                }}
+                onMouseMove={(e) => {
+                  e.currentTarget.style.cursor = target(e) ? 'pointer' : '';
+                }}
+              >
+                <CellGrid rows={rows} />
+              </div>
+              <div aria-label="Agents and providers" className="sc-keys" onFocus={() => dispatch('hold')} onKeyDown={onKeysKeyDown} role="toolbar">
+                {keys.map((k) => (
+                  <button
+                    aria-label={k.label}
+                    aria-pressed={k.pressed}
+                    className="sc-key"
+                    key={k.key}
+                    onClick={k.pick}
+                    onFocus={() => setRoving(k.key)}
+                    style={{ width: cellsOf(k.box.width), height: rowsOf(k.box.height), transform: 'translate(' + cellsOf(k.box.left) + ', ' + rowsOf(k.box.top) + ')' }}
+                    tabIndex={k === stop ? 0 : -1}
+                    type="button"
+                  />
+                ))}
+              </div>
             </div>
           </div>
+          <div className="sc-caps">
+            {SCENES.map((s) => (
+              <p aria-hidden={s === scene ? undefined : true} className="fig-cap" id={s === scene ? 'sc-caption' : undefined} key={s.id}>
+                {s.caption}
+                {s.timeLapse && <span className="sc-lapse"> (time-lapse)</span>}
+              </p>
+            ))}
+          </div>
         </div>
-        <p className="fig-cap" id="sc-caption">
-          {scene.caption}
-          {scene.timeLapse && <span className="sc-lapse"> (time-lapse)</span>}
-        </p>
       </div>
-    </>
+    </div>
   );
 }

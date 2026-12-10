@@ -17,10 +17,10 @@ const ART_CELLS = 9;
 const BLOCK = CONTENT - ART_CELLS - 1;
 const BUDGET_CELLS = 29;
 
-/** Clickable places in the sidebar: a card's rows, and a provider tab's cells. */
+/** Clickable places in the sidebar, each named in plain words: a card's rows, and a provider tab's cells. */
 export type Hits = {
-  cards: { id: string; top: number; height: number }[];
-  tabs: { kind: Kind; top: number; left: number; width: number }[];
+  cards: { id: string; top: number; height: number; label: string }[];
+  tabs: { kind: Kind; top: number; left: number; width: number; label: string }[];
 };
 
 /**
@@ -57,7 +57,7 @@ export function composeSidebar(
         body.push(framed(row, selected ? 'selected' : lane ? 'lane' : 'none'));
       }
       if (start < viewport && world.windows.some((w) => card.id in w.panes)) {
-        hits.cards.push({ id: card.id, top: top.length + start, height: Math.min(body.length, viewport) - start });
+        hits.cards.push({ id: card.id, top: top.length + start, height: Math.min(body.length, viewport) - start, label: cardLabel(card) });
       }
     }
   });
@@ -307,6 +307,18 @@ const ROLE_TITLE: Record<Role, string> = {
   idle: 'Idle',
   done: 'Done',
 };
+
+const ROLE_WORD: Record<Role, string> = {
+  working: 'working',
+  thinking: 'thinking',
+  delegating: 'delegating',
+  compacting: 'compacting',
+  asking: 'waiting on you',
+  idle: 'idle',
+  done: 'done',
+};
+
+const cardLabel = (card: Card) => card.handle + ', ' + card.model + ', ' + ROLE_WORD[card.role] + ': ' + card.description;
 
 function head(role: Role, tick: number): string {
   if (role === 'idle') return G.idle;
@@ -587,16 +599,16 @@ function dashboard(world: World, rail: Provider[], active: Kind): { rows: Row[];
 }
 
 /** provider.rs::provider_tab_rail: the tabs that fit, in rail order; the rest are left off whole. */
-function tabRail(rail: Provider[], active: Kind): { row: Row; tabs: { kind: Kind; left: number; width: number }[] } {
+function tabRail(rail: Provider[], active: Kind): { row: Row; tabs: { kind: Kind; left: number; width: number; label: string }[] } {
   const hair = (n: number) => seg('─'.repeat(n), { fg: tone.body });
   const row: Row = [hair(2)];
-  const tabs: { kind: Kind; left: number; width: number }[] = [];
+  const tabs: { kind: Kind; left: number; width: number; label: string }[] = [];
   let used = 2;
   for (const [i, p] of rail.entries()) {
     const gap = i ? 2 : 0;
     const width = cells(p.label) + 4;
     if (used + gap + width > CONTENT) break;
-    tabs.push({ kind: p.kind, left: used + gap, width });
+    tabs.push({ kind: p.kind, left: used + gap, width, label: p.label + ' usage' });
     used += gap + width;
     const chip =
       p.kind === active

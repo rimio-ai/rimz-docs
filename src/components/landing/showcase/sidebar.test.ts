@@ -72,6 +72,24 @@ test('every figure, glyph, meter and bar explains itself on hover', () => {
   }
 });
 
+test('every card and provider tab on screen has a keyboard button named in plain words', () => {
+  for (const scene of SCENES) {
+    for (const t of [0, scene.keyFrameMs, scene.durationMs]) {
+      const w = worldAt(scene, t);
+      const { rows, hits } = composeSidebar(w, { height: ROOM_ROWS - 1, selection: w.selection, tick: 0 });
+      const lines = rows.map(text);
+      for (const c of w.groups.flatMap((g) => g.cards)) {
+        if (!lines.some((l) => l.includes(' ' + c.handle + ' · ' + c.model + ' · '))) continue;
+        const hit = hits.cards.find((h) => h.id === c.id);
+        assert.ok(hit, `${scene.id} t=${t}: ${c.id} has no button`);
+        assert.ok(hit.label.startsWith(c.handle + ', ' + c.model + ', '), hit.label);
+      }
+      const tabs = w.providers.filter((p) => p.block && lines.some((l) => l.includes(' ' + p.label + ' ')));
+      assert.deepEqual(hits.tabs.map((h) => h.label).sort(), tabs.map((p) => p.label + ' usage').sort(), `${scene.id} t=${t}`);
+    }
+  }
+});
+
 const linesAt = (t: number, provider?: 'codex') => {
   const w = worldAt(teams, t);
   const { rows, hits } = composeSidebar(w, { height: ROOM_ROWS - 1, selection: w.selection, tick: 0, provider });

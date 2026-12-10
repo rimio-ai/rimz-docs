@@ -9,6 +9,7 @@ const scene: Scene<W> = {
   id: 'probe',
   label: 'probe',
   caption: '',
+  summary: '',
   durationMs: 1000,
   keyFrameMs: 500,
   initial: { v: 0, log: [] },

@@ -221,6 +221,7 @@ export const livingCards: Scene<World> = {
   id: 'living-cards',
   label: 'Living cards',
   caption: 'Every card is live: context, cache, cost, subagents, and the compaction and keep-warm RimZ runs for you.',
+  summary: 'A RimZ room: the sidebar cards show context meters, prompt-cache countdowns, subagents, a launched peer, a wait on another agent, a held cache and a compaction, beside the selected agent\'s pane.',
   timeLapse: true,
   durationMs: 18_000,
   keyFrameMs: 12_000,

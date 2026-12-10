@@ -14,15 +14,14 @@ export function CellGrid({ rows }: { rows: Row[] }) {
   );
 }
 
+/**
+ * Cells are keyed by their start column, so a cell that moves along its row is
+ * a new node rather than a shifted one: simulation updates cause no layout shift.
+ */
 const CellRow = memo(
   function CellRow({ row }: { row: Row }) {
-    return (
-      <div className="cg-r">
-        {row.map((s, i) => (
-          <Cell key={i} s={s} />
-        ))}
-      </div>
-    );
+    const at = starts(row.map((s) => s.text));
+    return <div className="cg-r">{row.map((s, i) => (s.text ? <Cell key={at[i]} s={s} /> : null))}</div>;
   },
   (a, b) => a.row.length === b.row.length && a.row.every((s, i) => sameSegment(s, b.row[i])),
 );
@@ -60,11 +59,20 @@ function Cell({ s }: { s: Segment }) {
 // may come from a fallback font with another advance, so each gets one cell.
 const FOREIGN = /[\u{2190}-\u{24ff}\u{25a0}-\u{27ff}\u{2900}-\u{10ffff}]/u;
 
+/** Each part's start column. */
+function starts(parts: string[]): number[] {
+  const at = [0];
+  for (const part of parts) at.push(at[at.length - 1] + cells(part));
+  return at;
+}
+
 function glyphs(text: string): React.ReactNode {
   if (!FOREIGN.test(text)) return text;
-  return [...text].map((ch, i) =>
+  const chars = [...text];
+  const at = starts(chars);
+  return chars.map((ch, i) =>
     FOREIGN.test(ch) ? (
-      <span key={i} className="g">
+      <span key={at[i]} className="g">
         {ch}
       </span>
     ) : (

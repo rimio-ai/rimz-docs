@@ -11,6 +11,8 @@ export type Scene<W> = {
   id: string;
   label: string;
   caption: string;
+  /** What the room shows, in one plain line for a screen reader: the grid itself is a picture. */
+  summary: string;
   /** Its clocks run minutes per second; the caption says so. */
   timeLapse?: boolean;
   durationMs: number;

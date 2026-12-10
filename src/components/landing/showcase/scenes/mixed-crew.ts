@@ -173,6 +173,7 @@ export const mixedCrew: Scene<World> = {
   id: 'mixed-crew',
   label: 'Mixed crew',
   caption: 'Claude, Codex, Antigravity and Pi work in one room, each in its own native CLI, and the room flags the one that needs you.',
+  summary: 'A RimZ room: four agents on lane ledger-export, in Claude Code, Codex, Antigravity and Pi, share a two-by-two grid of panes and message each other while the sidebar tracks each one.',
   durationMs: 18_000,
   keyFrameMs: 10_000,
   initial,
