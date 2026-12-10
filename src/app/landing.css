@@ -321,6 +321,9 @@
   border-bottom: 1px solid var(--line);
 }
 
+/* A link to a section lands below the sticky nav. */
+.landing section[id] { scroll-margin-top: 57px; }
+
 .landing .nav-inner {
   display: flex;
   align-items: center;
@@ -455,9 +458,16 @@
     height: 260px;
   }
 
-  .landing .fig-hint {
+  .landing .hint-hover {
     display: none;
   }
+}
+
+.landing .hint-touch { display: none; }
+
+@media (hover: none) {
+  .landing .hint-hover { display: none; }
+  .landing .hint-touch { display: inline; }
 }
 
 /* ---- showcase: the room replica ----
@@ -566,18 +576,26 @@
   .landing .sc-fade { animation: none; }
 }
 
-/* A terminal of 180 × 52 cells under a window bar, sized in em: the font size
-   fits it to the section's width and to the viewport's height, 13 px at most.
-   One cell is 0.6em (the mono advance), one row 1.23077em (16 px at 13 px). */
+/* A terminal of --cols × --rows cells under a window bar, sized in em: the font
+   size fits it to the section's width and to the viewport's height, 13 px at
+   most. One cell is 0.6em (the mono advance), one row 1.23077em (16 px at
+   13 px), and one more cell of inset on the right. showcase.tsx reads --cols
+   and --rows and composes the room to that size. */
 .landing .sc-frame { container-type: inline-size; }
 
 .landing .sc-room {
+  --cols: 180;
+  --rows: 52;
   --cw: 0.6em;
   --rh: 1.23077em;
   width: fit-content;
   margin: 0 auto;
   font-family: var(--font-rimz-nerd), var(--font-mono);
-  font-size: min(13px, calc((100cqi - 2px) / 108.6), calc((100svh - 150px) / 66.2));
+  font-size: min(
+    13px,
+    calc((100cqi - 2px) / (var(--cols) + 1) / 0.6),
+    calc((100svh - 150px) / (var(--rows) + 1.75) / 1.23077)
+  );
   font-variant-ligatures: none;
   line-height: var(--rh);
   color: #c0caf5;
@@ -606,7 +624,40 @@
 }
 
 /* One cell of inset on the right keeps pane text off the frame. */
-.landing .sc-screen { position: relative; padding-right: var(--cw); }
+.landing .sc-screen {
+  position: relative;
+  width: calc(var(--cw) * (var(--cols) + 1));
+  height: calc(var(--rh) * var(--rows));
+  padding-right: var(--cw);
+  overflow: hidden;
+}
+
+/* Below 1100 px the room keeps its text at 11 px or more and shows the
+   selected pane's column: beside the sidebar, then on phones under it, the
+   room running edge to edge. */
+@media (max-width: 1099.98px) {
+  .landing .sc-room {
+    --cols: 121;
+    font-size: min(13px, calc((100cqi - 2px) / (var(--cols) + 1) / 0.6));
+  }
+}
+
+@media (max-width: 959.98px) {
+  .landing .sc-room { --cols: 105; }
+}
+
+@media (max-width: 759.98px) {
+  .landing .showcase { padding: 0; }
+  .landing .sc-fig { width: auto; }
+  .landing .sc-head,
+  .landing .sc-caps { padding: 0 var(--gutter); }
+  .landing .sc-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .landing .sc-tab { min-height: 44px; white-space: nowrap; }
+  .landing .sc-room { --cols: 54; --rows: 104; border-width: 1px 0; border-radius: 0; }
+}
+
+/* Where the panes sit under the sidebar: a card pick scrolls them into view. */
+.landing .sc-pane { position: absolute; left: 0; right: 0; pointer-events: none; }
 
 /* Keyboard twins of the clickable cells: invisible until focused, and the
    pointer passes through to the grid and its hover titles. */

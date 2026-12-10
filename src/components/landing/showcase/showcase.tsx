@@ -5,7 +5,7 @@ import { onTabKeyDown } from '../interactive.tsx';
 import { CellGrid } from './cell-grid.tsx';
 import { worldAt } from './engine.ts';
 import type { Kind } from './palette.ts';
-import { composeRoom, ROOM_COLS, ROOM_ROWS, TICK_MS } from './room.ts';
+import { composeRoom, ROOM_COLS, ROOM_ROWS, TICK_MS, type RoomSize } from './room.ts';
 import { limits } from './scenes/limits.ts';
 import { livingCards } from './scenes/living-cards.ts';
 import { mixedCrew } from './scenes/mixed-crew.ts';
@@ -15,6 +15,7 @@ import { workflows } from './scenes/workflows.ts';
 import { SIDEBAR_COLS } from './sidebar.ts';
 
 const SCENES = [teams, mixedCrew, livingCards, workflows, limits, stats];
+const IDS = SCENES.map((s) => s.id);
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 
@@ -41,6 +42,25 @@ function useOnScreen(ref: React.RefObject<HTMLElement | null>) {
   return inView && tabVisible;
 }
 
+/** The room's size in cells, as the stylesheet sets it for the viewport (`--cols` and `--rows`). */
+function useRoomSize(ref: React.RefObject<HTMLElement | null>): RoomSize {
+  const [size, setSize] = useState<RoomSize>({ cols: ROOM_COLS, rows: ROOM_ROWS });
+  useLayoutEffect(() => {
+    const room = ref.current!;
+    const read = () => {
+      const css = getComputedStyle(room);
+      const cols = Number(css.getPropertyValue('--cols'));
+      const rows = Number(css.getPropertyValue('--rows'));
+      setSize((s) => (s.cols === cols && s.rows === rows ? s : { cols, rows }));
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(room);
+    return () => observer.disconnect();
+  }, [ref]);
+  return size;
+}
+
 /**
  * The tour's clock. `run` counts scene starts, so a pick made during one run
  * lapses when the scene restarts. Autoplay advances scene by scene until the
@@ -65,9 +85,11 @@ const rowsOf = (n: number) => 'calc(var(--rh) * ' + n + ')';
 const cellsOf = (n: number) => 'calc(var(--cw) * ' + n + ')';
 
 /**
- * The room replica: scenes played on a 180×52 cell grid under the scene tabs.
- * The server renders the first scene's key frame; the clock runs only while
- * the room is in view and motion is allowed. Clicking a card selects it, and
+ * The room replica: scenes played on a grid of cells under the scene tabs,
+ * 180×52 on a desktop, the selected pane's column on smaller screens. The server
+ * renders the first scene's key frame at desktop size; the clock runs only
+ * while the room is in view and motion is allowed. A link to
+ * `#showcase-<scene>` picks that scene. Clicking a card selects it, and
  * clicking a provider tab shows that provider, until the scene next moves the
  * selection, as a real sidebar click does. The grid is a picture to assistive
  * tech; a button over each card and provider tab, one tab stop with arrow
@@ -76,6 +98,9 @@ const cellsOf = (n: number) => 'calc(var(--cw) * ' + n + ')';
 export function Showcase() {
   const roomRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const paneRef = useRef<HTMLDivElement>(null);
+  const size = useRoomSize(roomRef);
+  const stacked = size.rows > ROOM_ROWS;
   const reduced = useSyncExternalStore(subscribeReduced, () => matchMedia(REDUCED).matches, () => false);
   const running = useOnScreen(roomRef) && !reduced;
   const [play, dispatch] = useReducer(advance, { index: 0, t: SCENES[0].keyFrameMs, auto: true, started: false, run: 0 });
@@ -90,16 +115,30 @@ export function Showcase() {
     return () => clearInterval(timer);
   }, [running]);
 
-  // The selected pill slides to its tab; a resize re-measures it.
+  // The selected pill slides to its tab, and a strip too narrow for every tab scrolls to it; a resize re-measures.
   useLayoutEffect(() => {
     const list = listRef.current!;
     const observer = new ResizeObserver(() => {
       const tab = list.querySelectorAll<HTMLElement>('[role="tab"]')[play.index];
       setPill({ left: tab.offsetLeft, width: tab.offsetWidth });
+      if (tab.offsetLeft < list.scrollLeft || tab.offsetLeft + tab.offsetWidth > list.scrollLeft + list.clientWidth)
+        list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2;
     });
     observer.observe(list);
     return () => observer.disconnect();
   }, [play.index]);
+
+  useEffect(() => {
+    const open = () => {
+      const index = IDS.indexOf(location.hash.match(/^#showcase-(.+)$/)?.[1] ?? '');
+      if (index < 0) return;
+      dispatch({ pick: index });
+      document.getElementById('showcase')!.scrollIntoView();
+    };
+    open();
+    addEventListener('hashchange', open);
+    return () => removeEventListener('hashchange', open);
+  }, []);
 
   const scene = SCENES[play.index];
   const t = reduced ? scene.keyFrameMs : Math.min(play.t, scene.durationMs);
@@ -118,12 +157,13 @@ export function Showcase() {
       ? providerPick.kind
       : undefined;
   const clock = reduced ? scene.keyFrameMs : play.t;
-  const { rows, hits } = useMemo(() => composeRoom(world, { t: clock, selection, provider }), [world, clock, selection, provider]);
+  const { rows, hits } = useMemo(() => composeRoom(world, { t: clock, selection, provider, size }), [world, clock, selection, provider, size]);
 
   const pickCard = (id: string) => {
     dispatch('hold');
     setPick({ id, at: t, run: play.run });
     if (kindOf(id) !== providerPick?.from) setProviderPick(null);
+    paneRef.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
   };
   const pickProvider = (kind: Kind) => {
     dispatch('hold');
@@ -132,9 +172,9 @@ export function Showcase() {
 
   const target = (e: React.MouseEvent<HTMLElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
-    const col = Math.floor(((e.clientX - box.left) / box.width) * ROOM_COLS);
-    const row = Math.floor(((e.clientY - box.top) / box.height) * ROOM_ROWS);
-    if (col >= SIDEBAR_COLS) return undefined;
+    const col = Math.floor(((e.clientX - box.left) / box.width) * size.cols);
+    const row = Math.floor(((e.clientY - box.top) / box.height) * size.rows);
+    if (col >= SIDEBAR_COLS || row >= ROOM_ROWS) return undefined;
     const tab = hits.tabs.find((h) => row === h.top && col >= h.left && col < h.left + h.width);
     if (tab) return { tab: tab.kind };
     const card = hits.cards.find((h) => row >= h.top && row < h.top + h.height);
@@ -160,8 +200,7 @@ export function Showcase() {
     e.currentTarget.querySelectorAll<HTMLElement>('button')[next]?.focus();
   };
 
-  const ids = SCENES.map((s) => s.id);
-  const pickScene = (id: string) => dispatch({ pick: ids.indexOf(id) });
+  const pickScene = (id: string) => dispatch({ pick: IDS.indexOf(id) });
   // Autoplay shows its progress in the pill; a visitor's pick has none to show.
   const progress = play.auto && play.started && !reduced ? Math.min(1, play.t / scene.durationMs) : 0;
 
@@ -176,7 +215,7 @@ export function Showcase() {
             aria-label="Scenes"
             className="sc-tabs"
             data-pill={pill ? '' : undefined}
-            onKeyDown={(e) => onTabKeyDown(e, ids, scene.id, pickScene)}
+            onKeyDown={(e) => onTabKeyDown(e, IDS, scene.id, pickScene)}
             ref={listRef}
             role="tablist"
           >
@@ -203,7 +242,10 @@ export function Showcase() {
               </button>
             ))}
           </div>
-          <span className="fig-hint">Click a card · hover any glyph</span>
+          <span className="fig-hint">
+            <span className="hint-hover">Click a card · hover any glyph</span>
+            <span className="hint-touch">Tap a card to see its pane</span>
+          </span>
         </div>
         <div aria-describedby="sc-caption" aria-labelledby={'sc-tab-' + scene.id} id="sc-panel" role="tabpanel">
           <p className="sr-only">{scene.summary}</p>
@@ -232,6 +274,7 @@ export function Showcase() {
               >
                 <CellGrid rows={rows} />
               </div>
+              {stacked && <div aria-hidden="true" className="sc-pane" ref={paneRef} style={{ top: rowsOf(ROOM_ROWS), height: rowsOf(size.rows - ROOM_ROWS) }} />}
               <div aria-label="Agents and providers" className="sc-keys" onFocus={() => dispatch('hold')} onKeyDown={onKeysKeyDown} role="toolbar">
                 {keys.map((k) => (
                   <button

@@ -7,7 +7,10 @@ import type { World } from './world.ts';
 
 // The whole room as one grid of cells, laid out like a RimZ room in tmux:
 // row 0 is the border status line (pane-border-status top), the sidebar holds
-// the left 54 columns, and the selected agent's window fills the rest.
+// the left 54 columns, and the selected agent's window fills the rest. A room
+// narrower than the desktop's keeps only the window's column that holds the
+// selected pane, at the desktop's heights, beside the sidebar or, in a room
+// twice the sidebar's height, under it.
 
 export const ROOM_COLS = 180;
 export const ROOM_ROWS = 52;
@@ -36,21 +39,35 @@ export function windowRects(world: World, id: string): { panes: World['windows']
   return { panes: win.panes, rects: layoutRects(columns, ROOM_COLS - SIDEBAR_COLS, ROOM_ROWS, open) };
 }
 
-export function composeRoom(world: World, { t, selection, provider }: { t: number; selection: string; provider?: Kind }): { rows: Row[]; hits: Hits } {
+/** The pane rectangles in room cells. */
+function paneRects(world: World, selection: string, { cols, rows }: RoomSize): { panes: World['windows'][number]['panes']; rects: Rect[] } {
+  const { panes, rects } = windowRects(world, selection);
+  if (cols >= ROOM_COLS) return { panes, rects: rects.map((r) => ({ ...r, x: SIDEBAR_COLS + r.x })) };
+  const { x } = rects.find((r) => r.id === selection)!;
+  const column = rects.filter((r) => r.x === x);
+  if (rows > ROOM_ROWS) return { panes, rects: column.map((r) => ({ ...r, x: 0, y: ROOM_ROWS + r.y, w: cols })) };
+  return { panes, rects: column.map((r) => ({ ...r, x: SIDEBAR_COLS + 1, w: cols - SIDEBAR_COLS - 1 })) };
+}
+
+export type RoomSize = { cols: number; rows: number };
+
+export function composeRoom(
+  world: World,
+  { t, selection, provider, size = { cols: ROOM_COLS, rows: ROOM_ROWS } }: { t: number; selection: string; provider?: Kind; size?: RoomSize },
+): { rows: Row[]; hits: Hits } {
   const tick = Math.floor(t / TICK_MS);
   const sidebar = composeSidebar(world, { height: ROOM_ROWS - 1, selection, tick, provider });
-  const { panes, rects } = windowRects(world, selection);
+  const { panes, rects } = paneRects(world, selection, size);
   const active = rects.find((r) => r.id === selection)!;
 
-  // Every cell no pane covers is border: the status line, the column beside
-  // the sidebar, and each pane's left edge and title row.
-  const owner = (r: number, c: number): Rect | undefined =>
-    rects.find((p) => c >= SIDEBAR_COLS + p.x && c < SIDEBAR_COLS + p.x + p.w && r >= p.y && r < p.y + p.h);
-  const border = (r: number, c: number) =>
-    r >= 0 && r < ROOM_ROWS && c >= 0 && c < ROOM_COLS && (r === 0 || (c >= SIDEBAR_COLS && !owner(r, c)));
+  // Every cell neither the sidebar nor a pane covers is border: the status
+  // line, the column beside the sidebar, and each pane's left edge and title row.
+  const inSidebar = (r: number, c: number) => r >= 1 && r < ROOM_ROWS && c < SIDEBAR_COLS;
+  const owner = (r: number, c: number): Rect | undefined => rects.find((p) => c >= p.x && c < p.x + p.w && r >= p.y && r < p.y + p.h);
+  const border = (r: number, c: number) => r >= 0 && r < size.rows && c >= 0 && c < size.cols && !inSidebar(r, c) && !owner(r, c);
   const onActive = (r: number, c: number) => {
-    const x0 = SIDEBAR_COLS + active.x - 1;
-    const x1 = SIDEBAR_COLS + active.x + active.w;
+    const x0 = active.x - 1;
+    const x1 = active.x + active.w;
     const inside = r >= active.y - 1 && r <= active.y + active.h && c >= x0 && c <= x1;
     return inside && (r === active.y - 1 || r === active.y + active.h || c === x0 || c === x1);
   };
@@ -71,17 +88,17 @@ export function composeRoom(world: World, { t, selection, provider }: { t: numbe
         : pane.team
           ? [seg(' ' + pane.team, { fg: tone.meta }), seg(' · ' + pane.title + ' ', { fg: brand[pane.kind] })]
           : [seg(' ' + pane.title + ' ', { fg: brand[pane.kind] })];
-    titles.set(p.y - 1 + ':' + (SIDEBAR_COLS + p.x + 2), clip(label, p.w - 3));
+    titles.set(p.y - 1 + ':' + (p.x + 2), clip(label, p.w - 3));
   }
   const bodies = new Map(
     rects.map((p) => [p.id, p.h === 1 ? [[blank(p.w)]] : composePane(panes[p.id], p.w, p.h, { tick, active: p.id === selection })]),
   );
 
   const rows: Row[] = [];
-  for (let r = 0; r < ROOM_ROWS; r++) {
-    const row: Row = r === 0 ? [] : [...sidebar.rows[r - 1]];
-    let c = r === 0 ? 0 : SIDEBAR_COLS;
-    while (c < ROOM_COLS) {
+  for (let r = 0; r < size.rows; r++) {
+    const row: Row = inSidebar(r, 0) ? [...sidebar.rows[r - 1]] : [];
+    let c = rowWidth(row);
+    while (c < size.cols) {
       const title = titles.get(r + ':' + c);
       const p = owner(r, c);
       if (title) {

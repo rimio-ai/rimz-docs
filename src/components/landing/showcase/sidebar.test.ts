@@ -39,18 +39,62 @@ function sidebarAt(t: number, selection?: string, scene = livingCards) {
   return composeSidebar(w, { height: ROOM_ROWS - 1, selection: selection ?? w.selection, tick: Math.floor(t / 100) });
 }
 
-test('the room holds 180 by 52 cells on every tick of every scene, whichever card is selected', () => {
+/** The tablet and phone rooms: the selected pane beside the sidebar, then under it. */
+const NARROW = [
+  { cols: 107, rows: ROOM_ROWS },
+  { cols: SIDEBAR_COLS, rows: ROOM_ROWS * 2 },
+];
+
+test('the room holds its size on every tick of every scene, whichever card is selected', () => {
   for (const scene of SCENES) {
     const ids = scene.initial.groups.flatMap((g) => g.cards.map((c) => c.id));
     for (let t = 0; t <= scene.durationMs; t += 100) {
       const w = worldAt(scene, t);
+      const sizes = [{ cols: ROOM_COLS, rows: ROOM_ROWS }, ...(t % 500 ? [] : NARROW)];
       for (const selection of t % 1000 ? [w.selection] : ids) {
-        const { rows } = composeRoom(w, { t, selection });
-        assert.equal(rows.length, ROOM_ROWS, `${scene.id} t=${t}`);
-        rows.forEach((row, i) => assert.equal(rowWidth(row), ROOM_COLS, `${scene.id} ${selection} t=${t} row ${i}: ${text(row)}`));
+        for (const size of sizes) {
+          const { rows } = composeRoom(w, { t, selection, size });
+          const at = `${scene.id} ${size.cols}x${size.rows} ${selection} t=${t}`;
+          assert.equal(rows.length, size.rows, at);
+          rows.forEach((row, i) => assert.equal(rowWidth(row), size.cols, `${at} row ${i}: ${text(row)}`));
+        }
       }
     }
   }
+});
+
+test('below desktop width the work area keeps the selected pane’s column at desktop heights, beside the sidebar and then under it', () => {
+  const ACTIVE = '#7aa2f7';
+  const t = 5_000;
+  const w = worldAt(teams, t);
+  const wide = composeRoom(w, { t, selection: 'coder' });
+  const { panes } = windowRects(w, 'coder');
+  const paneText = (id: string, cols: number) => composePane(panes[id], cols, 25, { tick: 50, active: id === 'coder' }).map(text);
+
+  const sidebar = composeSidebar(w, { height: ROOM_ROWS - 1, selection: 'coder', tick: 50 }).rows.map(text);
+
+  const tablet = composeRoom(w, { t, selection: 'coder', size: NARROW[0] });
+  assert.deepEqual(tablet.hits, wide.hits, 'the cards and tabs keep their cells');
+  assert.match(text(tablet.rows[0]), /coder/);
+  assert.doesNotMatch(text(tablet.rows[0]), /planner/, 'the planner’s column is not shown');
+  const width = 107 - SIDEBAR_COLS - 1;
+  const beside = [...paneText('coder', width), '', ...paneText('reviewer', width)];
+  for (let r = 1; r < ROOM_ROWS; r++) {
+    assert.ok(text(tablet.rows[r]).startsWith(sidebar[r - 1]), `row ${r} starts with the sidebar`);
+    if (r === 26) assert.match(text(tablet.rows[r]), /forge · reviewer/, 'the reviewer keeps its seat under the coder');
+    else assert.ok(text(tablet.rows[r]).endsWith(beside[r - 1]), `row ${r} ends with the column`);
+  }
+  assert.equal(cellAt(tablet.rows[10], SIDEBAR_COLS).fg, ACTIVE);
+
+  const phone = composeRoom(w, { t, selection: 'coder', size: NARROW[1] });
+  assert.deepEqual(phone.hits, wide.hits);
+  assert.deepEqual(phone.rows.slice(1, ROOM_ROWS).map(text), sidebar);
+  assert.match(text(phone.rows[ROOM_ROWS]), /^━━ forge · coder/, 'the column’s title rides the border under the sidebar');
+  assert.equal(cellAt(phone.rows[ROOM_ROWS], 0).fg, ACTIVE);
+  const under = phone.rows.slice(ROOM_ROWS + 1).map(text);
+  assert.deepEqual(under.slice(0, 25), paneText('coder', SIDEBAR_COLS));
+  assert.match(under[25], /forge · reviewer/);
+  assert.deepEqual(under.slice(26), paneText('reviewer', SIDEBAR_COLS));
 });
 
 test('the key frame shows every living-card behaviour at once', () => {
@@ -564,4 +608,18 @@ test('Stats: today’s hour bars rise one every 80 ms on a fixed axis', () => {
   const rising = [0, 400, 1_200, 4_900].map(risen);
   assert.deepEqual(rising.map((r) => r.runs), [0, 5, 15, 15]);
   assert.ok(rising.every((r) => r.gutter.join() === rising[0].gutter.join()), 'the ticks hold while the bars rise');
+});
+
+test('Stats: rimz stats reflows to a tablet’s and a phone’s pane, its paired tables stacked', () => {
+  const t = 6_000;
+  const w = worldAt(stats, t);
+  for (const size of NARROW) {
+    const lines = composeRoom(w, { t, selection: w.selection, size }).rows.map(text);
+    const row = (re: RegExp) => lines.findIndex((l) => re.test(l));
+    assert.ok(row(/Spend per day · last 7 days/) > 0, `${size.cols}x${size.rows}: the chart shows`);
+    for (const [left, right] of [[/Teams \$/, /Providers /], [/Agents \$/, /Subagents \$/]]) {
+      if (row(right) < 0) continue;
+      assert.ok(row(right) > row(left), `${size.cols}x${size.rows}: ${right} sits under ${left}`);
+    }
+  }
 });
