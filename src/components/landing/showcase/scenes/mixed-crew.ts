@@ -2,7 +2,7 @@ import type { Scene } from '../engine.ts';
 import type { Pane } from '../pane.ts';
 import type { Card, World } from '../world.ts';
 import { MONTH, PROVIDERS, WEEK, WORKSPACE } from './harbor.ts';
-import { card, envelope, last, measured, pane, select, tween } from './script.ts';
+import { card, envelope, last, measured, pane, select, tool, tween } from './script.ts';
 
 // Scene 2, Mixed crew: four CLIs launched ad hoc on lane ledger-export with
 // `rimz agents 'claude:planner+pi:research,codex:coder+antigravity:reviewer'
@@ -89,7 +89,8 @@ const plannerPane: Pane = {
   lines: [
     { kind: 'user', text: 'Ship streaming CSV export for the ledger (issue #318). @research finds prior art, @coder builds it, @reviewer checks it.' },
     { kind: 'note', text: 'Read 3 files' },
-    { kind: 'assistant', text: 'Export loads the whole ledger before it writes a byte. I will ask @research how other exporters stream.' },
+    tool('Bash', 'rg -n "toArray" src/ledger', 'src/ledger/export.ts:31:  const rows = await entries.toArray();'),
+    { kind: 'assistant', text: 'Export loads the whole ledger before it writes a byte (`toArray` in export.ts). I will ask @research how other exporters stream.' },
   ],
   working: { verb: 'Pondering', detail: '1m 12s · ↓ 1.4k tokens' },
 };
@@ -97,7 +98,11 @@ const plannerPane: Pane = {
 const researchPane: Pane = {
   title: 'pi (@quiet-fern)',
   kind: 'pi',
-  lines: [],
+  lines: [
+    { kind: 'user', text: 'You research prior art for the ledger-export crew. Wait for @planner to send a question.' },
+    { kind: 'note', text: 'Nothing to look up until the planner asks.' },
+    { kind: 'assistant', text: 'Ready. Send the question and I will look at how other exporters stream large tables.' },
+  ],
   banner: { version: 'v1.9.0', cwd: '~/code/harbor-worktrees/ledger-export (ledger-export)' },
   model: 'gpt-6.2-sol • high',
   stats: '↑14k ↓1.2k R96k CH87.3% $0.210 4.5%/400k (auto)',

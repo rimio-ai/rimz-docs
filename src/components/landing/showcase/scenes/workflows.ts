@@ -129,6 +129,10 @@ const stewardPane: Pane = {
   title: 'steward (@still-brook)',
   kind: 'claude',
   lines: [
+    { kind: 'user', text: 'What is still open on harbor before the weekend?' },
+    { kind: 'note', text: 'Ran 2 shell commands' },
+    { kind: 'assistant', text: 'Two lanes: cursor-fix (the paging cursor drift, 3 commits) and merge-lane (#91, in the merge queue with CI green).' },
+    { kind: 'done', text: 'Brewed for 21s' },
     { kind: 'user', text: 'Is the cursor fix ready to ship?' },
     { kind: 'note', text: 'Ran 2 shell commands' },
     { kind: 'assistant', text: 'Yes: cursor-fix is 3 commits ahead of main and its paging tests pass locally.' },
@@ -150,6 +154,10 @@ const watcherPane: Pane = {
   title: 'watcher (@amber-heron)',
   kind: 'codex',
   lines: [
+    { kind: 'user', text: 'What landed on main today?' },
+    { kind: 'tool', name: 'Ran', arg: 'git log --oneline --since=midnight origin/main', result: ['c2e7a90 api: cap the page size (#87)', '6b1f3d4 docs: ledger export flags (#86)'] },
+    { kind: 'assistant', text: 'Two merges today, #86 and #87, both green in the queue.' },
+    { kind: 'done', text: 'Worked for 12s' },
     { kind: 'user', text: 'Which PRs are in the merge queue?' },
     { kind: 'tool', name: 'Ran', arg: 'gh pr list --search is:queued', result: ['#88  ledger: stream exports', '#90  api: retry budget', '#91  cursor: keep rows on page ends'] },
     { kind: 'assistant', text: 'Three PRs are queued, #88 first. #91 is the cursor fix from merge-lane.' },

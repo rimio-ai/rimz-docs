@@ -28,5 +28,8 @@ export const select = (w: World, id: string, at: number) => {
 /** A value moving from a to b over [from, to] ms. */
 export const tween = (from: number, to: number, a: number, b: number, set: (w: World, v: number) => void) => ({ from, to, a, b, set });
 
+/** A finished tool call and its result lines. */
+export const tool = (name: string, arg: string, ...result: string[]): PaneLine => ({ kind: 'tool', name, arg, result });
+
 /** The last tool line in a pane, to finish a running call. */
 export const last = (p: Pane) => p.lines[p.lines.length - 1] as Extract<PaneLine, { kind: 'tool' }>;

@@ -2,7 +2,7 @@ import type { Scene } from '../engine.ts';
 import type { Pane } from '../pane.ts';
 import type { Card, Entry, World } from '../world.ts';
 import { MONTH, PROVIDERS, WEEK, WORKSPACE } from './harbor.ts';
-import { card, envelope, last, measured, pane, select, tween } from './script.ts';
+import { card, envelope, last, measured, pane, select, tool, tween } from './script.ts';
 
 // Scene 1, Teams: the shipped forge team (examples/teams/forge/forge.md) takes
 // one change through its stages on lane checkout-tax. The planner hands the
@@ -13,7 +13,7 @@ import { card, envelope, last, measured, pane, select, tween } from './script.ts
 const MIN = 60;
 const HOUR = 3600;
 
-const PLAN_MSG = 'plan.md is ready: read it and implement.';
+const PLAN_MSG = 'plan-notes.md is ready: read it and implement.';
 const REVIEW_MSG = 'Implemented per-line rounding; tax tests are green. Please review.';
 const NIT_MSG = 'Approved with one nit: name the rounding mode (half-even) in round.ts, then reply.';
 
@@ -84,12 +84,24 @@ const plannerPane: Pane = {
   kind: 'claude',
   team: 'forge',
   lines: [
+    { kind: 'user', text: 'You lead the forge team on checkout-tax: explore, plan, then hand the plan to @coder.' },
+    { kind: 'assistant', text: 'Ready for the request.' },
+    { kind: 'done', text: 'Brewed for 4s' },
     {
       kind: 'user',
       text: 'Checkout rounds tax once on the order total, so carts with many items can be a cent off. Round per line item instead (issue #212).',
     },
-    { kind: 'note', text: 'Searched for 2 patterns, read 4 files' },
-    { kind: 'assistant', text: 'Tax is rounded once in `taxFor`. The plan: round each line, keep the order total as the sum, and pin it with table tests.' },
+    { kind: 'assistant', text: 'Exploring first: where tax is computed, who calls it, and what the tests pin.' },
+    { kind: 'note', text: 'Searched for 3 patterns, read 5 files' },
+    tool('Bash', 'rg -l "taxFor\\(" src', 'src/checkout/cart.ts', 'src/checkout/invoice.ts', 'src/tax/round.ts'),
+    tool('Bash', 'git log --oneline -3 -- src/tax', 'c81d0f4 feat(tax): per-region rates', '5e2a9b1 fix(tax): round half to even', '09bb7e3 test(tax): pin the region table'),
+    tool('Bash', 'pnpm test tax', '✓ src/tax/round.test.ts (31 tests) 380ms', 'Tests  31 passed (31)'),
+    tool('Write', '.rimz/team/explore-notes.md', 'Wrote 41 lines to .rimz/team/explore-notes.md'),
+    { kind: 'note', text: 'Called rimz' },
+    {
+      kind: 'assistant',
+      text: 'Tax is rounded once in `taxFor`, which cart and invoice both call, and no test has more than three lines. The plan: round each line, keep the order total as the sum, and pin it with table tests.',
+    },
   ],
   working: { verb: 'Pondering', detail: '6m 02s · ↓ 3.1k tokens' },
 };
@@ -98,7 +110,12 @@ const coderPane: Pane = {
   title: 'coder (@bold-quill)',
   kind: 'codex',
   team: 'forge',
-  lines: [],
+  lines: [
+    { kind: 'user', text: 'You code for the forge team on checkout-tax. Wait for @planner to hand you the plan.' },
+    { kind: 'tool', name: 'Explored', arg: '', result: ['Read blackboard.md', 'Read explore-notes.md'] },
+    { kind: 'assistant', text: 'Ready. I have the board and the explore notes, and will start when @planner hands me the plan.' },
+    { kind: 'done', text: 'Worked for 9s • Dec 10 at 2:01 PM' },
+  ],
   banner: { version: 'v0.175.0', cwd: '~/code/harbor-worktrees/checkout-tax' },
   model: 'GPT-6-Astra xhigh',
   diff: 'No changes',
@@ -110,7 +127,9 @@ const reviewerPane: Pane = {
   team: 'forge',
   lines: [
     { kind: 'user', text: 'You review for the forge team on checkout-tax. Wait for @coder to hand you the change.' },
-    { kind: 'assistant', text: 'Ready. I will review against .rimz/team/plan.md when @coder sends the change.' },
+    { kind: 'note', text: 'Read 2 files' },
+    tool('Bash', 'git log --oneline -1 main', 'a41c9e2 fix(cart): keep currency on empty carts'),
+    { kind: 'assistant', text: 'Ready. I have the board and the explore notes, and will review against .rimz/team/plan-notes.md when @coder sends the change.' },
     { kind: 'done', text: 'Brewed for 9s' },
   ],
 };
@@ -201,7 +220,7 @@ export const teams: Scene<World> = {
       apply: (w) => {
         card(w, 'planner').role = 'working';
         const p = pane(w, 'planner');
-        p.lines.push({ kind: 'tool', name: 'Write', arg: '.rimz/team/plan.md', result: ['Wrote 64 lines to .rimz/team/plan.md'] });
+        p.lines.push(tool('Write', '.rimz/team/plan-notes.md', 'Wrote 64 lines to .rimz/team/plan-notes.md'));
         p.working = { verb: 'Pondering', detail: '6m 20s · ↓ 4.0k tokens' };
       },
     },
@@ -220,7 +239,7 @@ export const teams: Scene<World> = {
         c.role = 'idle';
         c.cache = { ageSec: 0, ttlSec: HOUR };
         const p = pane(w, 'planner');
-        p.lines.push({ kind: 'assistant', text: 'The plan is in `.rimz/team/plan.md`, and @coder has it.' }, { kind: 'done', text: 'Brewed for 6m 22s' });
+        p.lines.push({ kind: 'assistant', text: 'The plan is in `.rimz/team/plan-notes.md`, and @coder has it.' }, { kind: 'done', text: 'Brewed for 6m 22s' });
         p.working = undefined;
       },
     },
@@ -239,11 +258,11 @@ export const teams: Scene<World> = {
     { at: 4_000, apply: (w) => select(w, 'coder', 4_000) },
     {
       at: 4_800,
-      apply: (w) => pane(w, 'coder').lines.push({ kind: 'tool', name: 'Explored', arg: '', result: ['Read plan.md'], running: true }),
+      apply: (w) => pane(w, 'coder').lines.push({ kind: 'tool', name: 'Explored', arg: '', result: ['Read plan-notes.md'], running: true }),
     },
     {
       at: 5_600,
-      apply: (w) => Object.assign(last(pane(w, 'coder')), { running: false, result: ['Read plan.md', 'Read round.ts', 'Search taxFor in src'] }),
+      apply: (w) => Object.assign(last(pane(w, 'coder')), { running: false, result: ['Read plan-notes.md', 'Read round.ts', 'Search taxFor in src'] }),
     },
     {
       at: 6_400,

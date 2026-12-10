@@ -1,8 +1,8 @@
 import type { Scene } from '../engine.ts';
-import type { Pane, PaneLine } from '../pane.ts';
+import type { Pane } from '../pane.ts';
 import type { Card, Entry, World } from '../world.ts';
 import { MONTH, PROVIDERS, WEEK, WORKSPACE } from './harbor.ts';
-import { card, measured, pane, select, tween } from './script.ts';
+import { card, measured, pane, select, tool, tween } from './script.ts';
 
 // Scene 3, Living cards: four solo Claude agents on one lane, each showing a
 // harness behaviour on its card (time-lapse, one second per minute of cache
@@ -16,7 +16,6 @@ const HOUR = 3600;
 /** config/harness.rs::DEFAULT_COMPACT_INSTRUCTION, the brief RimZ types after /compact. */
 const COMPACT_BRIEF = "Summarize the transcript inside <summary></summary> tags. Include relevant information in the summary such that this conversation will be continued by a new context window without needing to redo work or be reprovided with relevant constraints or context. Be sure to preserve: (1) any difficulties or problems that came up, and how they were handled or resolved; (2) any possibilities, options, or approaches that were raised, tried, or set aside, and why; (3) anything that was asked for, decided, agreed, ruled out, or established as a preference, constraint, or boundary — stated exactly; (4) exactly where things stand now — what has been covered, settled, or completed so far; (5) anything still open, unresolved, promised, or expected to happen next; (6) specific details that would be hard to reconstruct — names, numbers, dates, exact wording, links or references — kept exactly. Be complete on these even at the cost of length; keep everything else concise. Weight the two voices differently: keep what the user said, asked for, shared, or established carefully and close to their own words; your own explanations and reasoning can be condensed much further, to what they concluded or produced — as long as nothing in the six items above is dropped.";
 
-const tool = (name: string, arg: string, result: string): PaneLine => ({ kind: 'tool', name, arg, result: [result] });
 
 const atlas: Card = {
   id: 'atlas',
@@ -109,6 +108,22 @@ const atlasPane: Pane = {
   title: 'atlas (@calm-otter)',
   kind: 'claude',
   lines: [
+    { kind: 'user', text: 'Bump the cache client to 4.2 and run the cache tests.' },
+    tool('Update', 'package.json', 'Updated package.json with 1 addition and 1 removal'),
+    tool('Bash', 'pnpm test cache', '✓ src/cache/query-cache.test.ts (46 tests) 518ms', 'Tests  46 passed (46)'),
+    { kind: 'assistant', text: 'Bumped the client to 4.2.0, and all 46 cache tests pass.' },
+    { kind: 'done', text: 'Cooked for 1m 05s' },
+    { kind: 'user', text: 'Add a p99 panel for the query cache to the ops dashboard.' },
+    tool('Update', 'ops/dashboards/cache.json', 'Updated ops/dashboards/cache.json with 18 additions'),
+    { kind: 'assistant', text: 'Added the p99 panel beside the hit-ratio graph.' },
+    { kind: 'done', text: 'Baked for 46s' },
+    { kind: 'user', text: 'Why do cache hits drop after deploys? Check the metrics and the eviction config.' },
+    { kind: 'note', text: 'Read 4 files, ran 2 shell commands' },
+    {
+      kind: 'assistant',
+      text: 'The hit ratio falls from 0.92 to 0.61 for about 20 minutes after each deploy. The cache starts cold, and some readers skip the eviction hook, so hot keys never settle.',
+    },
+    { kind: 'done', text: 'Churned for 3m 40s' },
     { kind: 'user', text: 'The query cache misses too often under load. Find every reader, fix the eviction path, and benchmark the result.' },
     { kind: 'assistant', text: "I'll split this: an explorer maps the readers, a reviewer audits eviction, and a peer benchmarks in its own worktree." },
     { kind: 'note', text: 'Called rimz 3 times, read 1 file' },
@@ -120,8 +135,19 @@ const explorerPane: Pane = {
   title: 'atlas (@calm-otter) › explorer subagent (@quiet-reed)',
   kind: 'claude',
   lines: [
-    { kind: 'user', text: 'Map every reader of QueryCache in src/. Report each call site with file:line and whether it goes through the eviction hook.' },
+    {
+      kind: 'user',
+      text: 'Map every reader of QueryCache in src/. Report each call site with file:line and whether it goes through the eviction hook. Read only: do not edit, and keep the report under 20 lines.',
+    },
+    { kind: 'assistant', text: 'Starting at the QueryCache class, then every reader of it.' },
     { kind: 'note', text: 'Searched for 1 pattern, read 2 files' },
+    tool('Bash', 'rg -n "class QueryCache" src', 'src/cache/query-cache.ts:12:export class QueryCache<K, V> {'),
+    tool('Bash', 'rg -n "evict\\(" src/cache', 'src/cache/query-cache.ts:64:    this.evict(key);', 'src/cache/query-cache.ts:97:  private evict(key) {'),
+    tool('Bash', 'git log --oneline -2 -- src/cache', '7f3c2d1 perf(cache): batch evictions', 'b19e4a0 feat(cache): add peek for warmers'),
+    tool('Bash', 'rg -l "cache\\.(get|peek)\\(" src', 'src/api/rows.ts', 'src/api/search.ts', 'src/jobs/warm.ts', '… +3 lines (ctrl+o to expand)'),
+    { kind: 'assistant', text: '`get` runs the eviction hook on every read and `peek` does not. Checking which readers peek.' },
+    tool('Bash', 'rg -n "cache\\.peek\\(" src', 'src/api/rows.ts:41:    const hit = cache.peek(key);', 'src/jobs/warm.ts:88:  cache.peek(k) ?? warm(k);'),
+    { kind: 'note', text: 'Read 3 files' },
   ],
   working: { verb: 'Exploring', detail: '1m 48s · ↓ 6.1k tokens' },
 };
@@ -141,6 +167,13 @@ const docsPane: Pane = {
   title: 'docs (@soft-pine)',
   kind: 'claude',
   lines: [
+    { kind: 'user', text: 'Fix the broken links in docs/ after the config rename.' },
+    { kind: 'note', text: 'Searched for 2 patterns, read 6 files' },
+    tool('Update', 'docs/config.md', 'Updated docs/config.md with 4 additions and 4 removals'),
+    tool('Update', 'docs/install.md', 'Updated docs/install.md with 2 additions and 2 removals'),
+    tool('Bash', 'pnpm docs:check', '✓ 214 pages, 0 broken links'),
+    { kind: 'assistant', text: 'Fixed six links across two pages, and the link check is clean.' },
+    { kind: 'done', text: 'Baked for 1m 18s' },
     { kind: 'user', text: 'Document the cache config keys in docs/cache.md.' },
     { kind: 'note', text: 'Read 1 file' },
     tool('Write', 'docs/cache.md', 'Wrote 88 lines to docs/cache.md'),

@@ -5,6 +5,7 @@ import { type Row, rowWidth } from './cells.ts';
 import { worldAt } from './engine.ts';
 import { FRAMES, G, HOUR_FACES } from './glyphs.ts';
 import { brand, type Kind } from './palette.ts';
+import { composePane } from './pane.ts';
 import { composeRoom, ROOM_COLS, ROOM_ROWS, windowRects } from './room.ts';
 import { livingCards } from './scenes/living-cards.ts';
 import { mixedCrew } from './scenes/mixed-crew.ts';
@@ -15,6 +16,20 @@ import { composeSidebar, SIDEBAR_COLS } from './sidebar.ts';
 const text = (row: Row) => row.map((s) => s.text).join('');
 
 const SCENES = [teams, mixedCrew, livingCards, workflows];
+
+test('every open pane starts with history at t=0 and at the key frame, not an empty top', () => {
+  for (const scene of SCENES) {
+    for (const t of [0, scene.keyFrameMs]) {
+      const w = worldAt(scene, t);
+      const { panes, rects } = windowRects(w, w.selection);
+      for (const r of rects.filter((r) => r.h > 1)) {
+        const rows = composePane(panes[r.id], r.w, r.h, { tick: 0, active: false }).map(text);
+        const top = rows.findIndex((row) => row.trim());
+        assert.ok(top <= 8, `${scene.id} t=${t} ${r.id}: ${top} empty rows on top`);
+      }
+    }
+  }
+});
 
 function sidebarAt(t: number, selection?: string, scene = livingCards) {
   const w = worldAt(scene, t);
