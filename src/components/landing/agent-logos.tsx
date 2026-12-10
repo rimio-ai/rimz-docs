@@ -2,8 +2,8 @@
  * Brand marks for every agent RimZ drives.
  *
  * Each mark is the vendor's own glyph, normalised to a 24x24 box and drawn in
- * `currentColor` so the strip reads as one typographic row rather than a ransom
- * note of vendor palettes. Inlined rather than fetched: twelve sprites at ~400
+ * `currentColor`; the page tints it with the adapter's brand colour, the same
+ * one the sidebar uses for that agent's handle. Inlined rather than fetched: twelve sprites at ~400
  * bytes each cost less than one request, and they inherit hover colour for free.
  *
  * Factory ships no monochrome mark we can use, so Droid falls back to a
@@ -114,19 +114,21 @@ const Droid = svg('Droid',
 export const agentMarks: Array<{
   name: string;
   tier: 'supported' | 'alpha' | 'experimental';
+  /** The adapter's brand colour, as the sidebar paints its handles (`brand.color_rgb` upstream). */
+  color: string;
   Mark: Mark;
 }> = [
-  { name: 'Claude Code', tier: 'supported', Mark: Claude },
-  { name: 'Codex', tier: 'supported', Mark: Codex },
-  { name: 'Pi', tier: 'alpha', Mark: Pi },
-  { name: 'OpenCode', tier: 'alpha', Mark: OpenCode },
-  { name: 'Antigravity', tier: 'experimental', Mark: Antigravity },
-  { name: 'Copilot', tier: 'experimental', Mark: Copilot },
-  { name: 'Droid', tier: 'experimental', Mark: Droid },
-  { name: 'Cursor', tier: 'experimental', Mark: Cursor },
-  { name: 'Amp', tier: 'experimental', Mark: Amp },
-  { name: 'Kiro', tier: 'experimental', Mark: Kiro },
-  { name: 'Qwen', tier: 'experimental', Mark: Qwen },
-  { name: 'Kimi', tier: 'experimental', Mark: Kimi },
-  { name: 'Grok', tier: 'experimental', Mark: Grok },
+  { name: 'Claude Code', tier: 'supported', color: '#d97757', Mark: Claude },
+  { name: 'Codex', tier: 'supported', color: '#2fb1d1', Mark: Codex },
+  { name: 'Pi', tier: 'alpha', color: '#27a077', Mark: Pi },
+  { name: 'OpenCode', tier: 'alpha', color: '#a0a0a0', Mark: OpenCode },
+  { name: 'Antigravity', tier: 'experimental', color: '#4285f4', Mark: Antigravity },
+  { name: 'Copilot', tier: 'experimental', color: '#8534f3', Mark: Copilot },
+  { name: 'Droid', tier: 'experimental', color: '#d8d8d8', Mark: Droid },
+  { name: 'Cursor', tier: 'experimental', color: '#e6e6e6', Mark: Cursor },
+  { name: 'Amp', tier: 'experimental', color: '#eeeeee', Mark: Amp },
+  { name: 'Kiro', tier: 'experimental', color: '#790ecb', Mark: Kiro },
+  { name: 'Qwen', tier: 'experimental', color: '#615ced', Mark: Qwen },
+  { name: 'Kimi', tier: 'experimental', color: '#007cff', Mark: Kimi },
+  { name: 'Grok', tier: 'experimental', color: '#ffffff', Mark: Grok },
 ];
