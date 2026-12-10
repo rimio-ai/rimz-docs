@@ -34,78 +34,58 @@ export const gallery: Array<{
   },
 ];
 
-/**
- * The case for RimZ, as plain grouped lists. Grouping by what the reader is
- * trying to do keeps twelve capabilities scannable where a flat list of twelve,
- * or a wall of twelve cards, would not be.
- */
-export const featureGroups: Array<{
+/** Numbered capability rows; `widget` picks the small live readout beside each. */
+export const capabilities: Array<{
+  n: string;
   title: string;
-  items: Array<{ term: string; note: string }>;
+  body: string;
+  href: string;
+  widget: 'cockpit' | 'team' | 'message' | 'loop' | 'remote';
 }> = [
   {
-    title: 'See the fleet',
-    items: [
-      {
-        term: 'Attention, routed',
-        note: 'The cockpit line reads the whole fleet, the column below arrives already triaged, and one click drops you into the pane that is waiting.',
-      },
-      {
-        term: 'Live agent cards',
-        note: 'Working state and current task, model and effort, context health and compactions, live token stats, and the subagent tree.',
-      },
-      {
-        term: 'Know your pace',
-        note: 'Spend and token insight by day, week, and month, with plan and budget-window bars for every provider that exposes them.',
-      },
-      {
-        term: 'Extremely lightweight',
-        note: 'A single binary that hooks the agents you already run, inside the Zellij or tmux you already use. Same keybinds, same terminal.',
-      },
-    ],
+    n: '01',
+    title: 'Your attention goes where it is needed.',
+    body: 'Every agent gets a live card: state, task, model and effort, context health, and what it has spent. The cockpit line counts the fleet, the column comes pre-sorted, and one click opens the pane that is waiting.',
+    href: '/docs/agents/sidebar/',
+    widget: 'cockpit',
   },
   {
-    title: 'Drive the work',
-    items: [
-      {
-        term: 'Teams, cross-model',
-        note: 'Pair a planner on one model with a coder on another and launch them as one team, each role on the model best at its job.',
-      },
-      {
-        term: 'A worktree per agent',
-        note: 'Open agents side by side in an isolated worktree with a dynamic layout: your editor, an agent, and a shell in one tab.',
-      },
-      {
-        term: 'Handles and messages',
-        note: 'Every agent answers to a handle. Park at the turn boundary, steer the live turn, or schedule for later; agents talk to each other.',
-      },
-      {
-        term: 'Scriptable, end to end',
-        note: 'One headless grammar for every agent, with exit codes, JSON output, streaming, and the full transcript kept for scripts and CI.',
-      },
-    ],
+    n: '02',
+    title: 'Teams that mix models.',
+    body: 'A planner on one model, a coder on another, and a reviewer that never saw the plan. A staged team keeps its board in the worktree and hands each stage to the next role, so a crash or a compaction does not lose the run.',
+    href: '/docs/harness/teams/',
+    widget: 'team',
   },
   {
-    title: 'Keep it running',
-    items: [
-      {
-        term: 'Loops on a clock',
-        note: 'Calendar, interval, cron, or a check-guarded watchdog that runs a command and wakes an agent on the result.',
-      },
-      {
-        term: 'Auto-continue',
-        note: 'A rate-limit pause resumes the moment the budget window resets, and transient overload retries on a backoff ramp.',
-      },
-      {
-        term: 'Local or remote',
-        note: 'Start on your laptop or a server, close the lid, and reattach from anywhere. The link heals itself every time you reconnect.',
-      },
-      {
-        term: 'Steer from your phone',
-        note: 'When an agent stops to ask, the question reaches the official Claude and ChatGPT mobile apps, and your answer lands in the session.',
-      },
-    ],
+    n: '03',
+    title: 'Messages that land.',
+    body: 'Every agent answers to a handle. A message is a durable record: it waits for the end of the turn, cuts into the live turn, or arrives on a schedule. Agents talk to each other with the same command.',
+    href: '/docs/harness/messaging/',
+    widget: 'message',
   },
+  {
+    n: '04',
+    title: 'It keeps running while you sleep.',
+    body: 'Loops fire on a clock, on a signal, or when a check passes. An agent paused by a rate limit picks up again when the window resets, and dollar budgets cap a turn, an agent, the room, or an account.',
+    href: '/docs/harness/loops/',
+    widget: 'loop',
+  },
+  {
+    n: '05',
+    title: 'Pick it up from anywhere.',
+    body: 'Close the laptop and reconnect over SSH or in a browser tab; every agent is where you left it. When one asks a question, it reaches the official Claude and ChatGPT mobile apps, and your answer goes back into the session.',
+    href: '/docs/agents/remote/',
+    widget: 'remote',
+  },
+];
+
+/** What RimZ leaves alone: the checklist beside the install block. */
+export const leavesAlone: string[] = [
+  'The stock agent CLIs, with your flags and your config',
+  'Your Zellij or tmux, with your keybinds',
+  'Plain files on disk: no daemon, no database',
+  'The official web, desktop, and mobile apps',
+  'One binary, MIT licensed',
 ];
 
 /** Tabbed terminal scenes for the everyday-moves section. */

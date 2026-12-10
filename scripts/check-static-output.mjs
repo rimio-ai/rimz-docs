@@ -122,20 +122,19 @@ assert.ok(
 const homeHtml = await readFile(path.join(outputRoot, 'index.html'), 'utf8');
 assert.ok(!homeHtml.includes('http-equiv="refresh"'), 'the homepage still uses a meta refresh');
 assert.ok(
-  homeHtml.includes('The control room for your coding agents'),
+  homeHtml.includes('One human.') && homeHtml.includes('The control room for coding agents'),
   'the homepage is missing the product heading',
 );
-for (const section of ['Why RimZ?', 'Everyday moves']) {
+for (const section of ['What it does', 'Everyday moves', 'id="install"']) {
   assert.ok(homeHtml.includes(section), `the homepage is missing the ${section} section`);
 }
 assert.ok(homeHtml.includes('id="agents"'), 'the homepage dropped the #agents anchor');
-// Install moved into the hero, so the commands must render above the fold
-// rather than in a section of their own.
+// Every install method renders into the static HTML of the install section.
 for (const method of ['install.sh | sh', 'brew install', 'cargo install']) {
-  assert.ok(homeHtml.includes(method), `the hero is missing the ${method} install method`);
+  assert.ok(homeHtml.includes(method), `the homepage is missing the ${method} install method`);
 }
 assert.ok(
-  homeHtml.includes('agent-mark supported') && homeHtml.includes('agent-mark experimental'),
+  homeHtml.includes('agent supported') && homeHtml.includes('agent experimental'),
   'the homepage is missing the supported-agent marks',
 );
 

@@ -1,9 +1,9 @@
 import './landing.css';
 
 import type { Metadata } from 'next';
-import Image from 'next/image';
 import Link from 'next/link';
 import { Geist, JetBrains_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 import {
   appName,
   appDescription,
@@ -12,13 +12,17 @@ import {
   siteUrl,
   withBasePath,
 } from '@/lib/shared';
+import { latestRelease } from '@/lib/versions';
 import { Gallery, InstallTabs, SceneTabs } from '@/components/landing/interactive';
+import { RoomDemo } from '@/components/landing/room-demo';
+import { DotField } from '@/components/landing/dot-field';
 import { agentMarks } from '@/components/landing/agent-logos';
 import { JsonLd } from '@/components/json-ld';
 import {
-  featureGroups,
+  capabilities,
   gallery,
   installMethods,
+  leavesAlone,
   scenes,
 } from '@/components/landing/content';
 
@@ -35,16 +39,25 @@ const mono = JetBrains_Mono({
   display: 'swap',
 });
 
+/** A Nerd Font subset of JetBrains Mono for the room demo: only the cells it draws. */
+const nerd = localFont({
+  src: [
+    { path: '../components/landing/fonts/rimz-nerd-400.woff2', weight: '400', style: 'normal' },
+    { path: '../components/landing/fonts/rimz-nerd-700.woff2', weight: '700', style: 'normal' },
+  ],
+  variable: '--font-rimz-nerd',
+  display: 'swap',
+});
+
 const assetBase = '/docs-assets/main';
 
-const title = 'RimZ: the control room for your coding agents';
-const heading = 'The control room for your coding agents';
+const title = 'RimZ: one human, a fleet of coding agents';
 const websiteJsonLd = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',
   name: appName,
   alternateName: 'RimZ Documentation',
-  url: `${siteUrl}/`,
+  url: siteUrl + '/',
   description: appDescription,
   sameAs: productGitHubUrl,
 };
@@ -57,12 +70,12 @@ export const metadata: Metadata = {
     title,
     description: appDescription,
     url: siteUrl,
-    images: `${assetBase}/rimz-full.png`,
+    images: assetBase + '/rimz-full.png',
   },
 };
 
 const slides = gallery.map((item) => ({
-  src: withBasePath(`${assetBase}/${item.shot}`),
+  src: withBasePath(assetBase + '/' + item.shot),
   alt: item.alt,
   label: item.label,
   caption: item.caption,
@@ -70,150 +83,378 @@ const slides = gallery.map((item) => ({
   height: item.height,
 }));
 
+/** Small square glyph that leads every eyebrow label, SpaceX-style. */
+function Eyebrow({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="eyebrow">
+      <i aria-hidden="true" className="sq" />
+      {children}
+    </p>
+  );
+}
+
+/** A hairline with the amber tick at its start: the page's section divider. */
+function Rule() {
+  return <div aria-hidden="true" className="rule" />;
+}
+
+function Chevron() {
+  return (
+    <svg aria-hidden="true" className="chev" viewBox="0 0 8 12">
+      <path d="M1.5 1.5 6 6l-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+/** The little readout to the right of each capability row. */
+function Widget({ kind }: { kind: (typeof capabilities)[number]['widget'] }) {
+  switch (kind) {
+    case 'cockpit':
+      return (
+        <div className="w">
+          <div className="w-row">
+            <span>
+              <b className="k-yellow">? 1</b> <b className="mute">! 0</b> <b className="mute">‖ 0</b>{' '}
+              <b className="k-green">✓ 3</b>
+            </span>
+            <span>
+              <b className="k-orange">⢿ 4</b> <b className="k-violet">☾ 1</b>
+            </span>
+          </div>
+          <div className="w-row hl">
+            <span>
+              <b className="k-yellow blink">?</b> <b className="k-claude">claude</b>
+              <span className="mute"> · Fable 5</span>
+            </span>
+            <span className="k-yellow">needs you</span>
+          </div>
+          <div className="w-row">
+            <span>
+              <b className="k-orange">⢿</b> <b className="k-codex">coder</b>
+              <span className="mute"> · GPT 5.5</span>
+            </span>
+            <span className="k-green">$4.12</span>
+          </div>
+        </div>
+      );
+    case 'team':
+      return (
+        <div className="w">
+          <div className="w-row">
+            <span>
+              <b>forge</b>
+              <span className="mute">#feat-auth</span>
+            </span>
+            <span className="mute">
+              <b className="k-green">● ●</b> <b className="k-orange">◉</b> ○
+            </span>
+          </div>
+          <div className="w-row">
+            <span>
+              <b className="k-green">✓</b> <b className="k-claude">planner</b>
+            </span>
+            <span className="mute">Opus 4.8</span>
+          </div>
+          <div className="w-row">
+            <span>
+              <b className="k-orange">⢿</b> <b className="k-codex">coder</b>
+            </span>
+            <span className="mute">GPT 5.5</span>
+          </div>
+          <div className="w-row">
+            <span>
+              <b className="k-violet">☾</b> <b className="k-claude">reviewer</b>
+            </span>
+            <span className="mute">Fable 5</span>
+          </div>
+        </div>
+      );
+    case 'message':
+      return (
+        <div className="w">
+          <div className="w-row cmdline">
+            <span>
+              <span className="k-green">$</span> rimz message <span className="k-cyan">--steer</span> @codex{' '}
+              <span className="k-yellow">&quot;parser test first&quot;</span>
+            </span>
+          </div>
+          <div className="w-row">
+            <span className="mute">↧ delivered into the live turn</span>
+            <span className="k-green">✓</span>
+          </div>
+          <div className="w-row">
+            <span className="mute">@coder → @reviewer · at turn end</span>
+            <span className="mute">queued</span>
+          </div>
+        </div>
+      );
+    case 'loop':
+      return (
+        <div className="w">
+          <div className="w-row cmdline">
+            <span>
+              <span className="k-green">$</span> rimz loop add watchdog <span className="k-cyan">--every</span> 15m
+            </span>
+          </div>
+          <div className="w-row">
+            <span>
+              <span className="k-yellow">5h</span> <span className="budget">▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰</span>
+              <span className="mute">▱▱▱▱▱▱</span>
+            </span>
+            <span className="mute">↻ 1h47m</span>
+          </div>
+          <div className="w-row">
+            <span className="mute">room budget</span>
+            <span>
+              <span className="k-green">$38.20</span> <span className="mute">/ $50.00</span>
+            </span>
+          </div>
+        </div>
+      );
+    case 'remote':
+      return (
+        <div className="w">
+          <div className="w-row cmdline">
+            <span>
+              <span className="k-green">$</span> rimz remote connect dev
+            </span>
+          </div>
+          <div className="w-row">
+            <span className="mute">room rebuilt · 6 agents where you left them</span>
+            <span className="k-green">✓</span>
+          </div>
+          <div className="w-row">
+            <span className="mute">⇅ rc · asks forwarded to your phone</span>
+            <span className="k-green">on</span>
+          </div>
+        </div>
+      );
+  }
+}
+
 export default function HomePage() {
-  const docsUrl = withBasePath(`${docsRoute}/`);
-  const agentSupportUrl = withBasePath(`${docsRoute}/reference/agent-support/`);
+  const docsUrl = withBasePath(docsRoute + '/');
+  const quickstartUrl = withBasePath(docsRoute + '/getting-started/quickstart/');
+  const agentSupportUrl = withBasePath(docsRoute + '/reference/agent-support/');
+  const releaseUrl = latestRelease
+    ? productGitHubUrl + '/releases/tag/' + latestRelease.ref
+    : productGitHubUrl + '/releases';
+  const year = new Date().getFullYear();
 
   return (
-    <div className={`landing ${sans.variable} ${mono.variable}`}>
+    <div className={'landing ' + sans.variable + ' ' + mono.variable + ' ' + nerd.variable}>
       <JsonLd data={websiteJsonLd} />
+
       <header className="nav">
-        <div className="nav-inner">
-          <Link className="wordmark" href="/">
+        <div className="nav-inner wrap">
+          <Link aria-label="RimZ home" className="wordmark" href="/">
             RimZ
             <span aria-hidden="true" className="cursor" />
           </Link>
-          <nav className="nav-right">
-            <Link className="nav-link" href={docsUrl}>
-              docs
-            </Link>
-            <a className="nav-link" href={productGitHubUrl}>
-              github
-            </a>
+          <nav aria-label="Primary" className="nav-links">
+            <Link href={quickstartUrl}>Quickstart</Link>
+            <Link href={docsUrl}>Docs</Link>
+            <Link href={agentSupportUrl}>Agents</Link>
+            <a href={productGitHubUrl}>GitHub</a>
           </nav>
+          <div className="nav-cta">
+            <a className="btn btn-primary btn-sm" href="#install">
+              Install <Chevron />
+            </a>
+          </div>
         </div>
       </header>
 
       <main>
         {/* ---------- hero ---------- */}
-        <section className="hero wrap" id="top">
-          <h1>{heading}</h1>
-          <p className="sub">
-            Tens of coding agents in one Zellij or tmux room, with state, task, context health, and
-            live cost at a glance.
-          </p>
-
-          <div className="hero-install">
-            <InstallTabs methods={installMethods} />
+        <section className="hero" id="top">
+          <div className="wrap hero-inner">
+            <Eyebrow>The control room for coding agents</Eyebrow>
+            <h1>
+              One human.
+              <br />A fleet of coding agents.
+            </h1>
+            <Rule />
+            <div className="hero-stage">
+              <DotField className="hero-field" />
+            </div>
+            <div className="hero-foot">
+              <div>
+                <p className="hero-sub">
+                  <span className="hl-text">
+                    RimZ runs every agent in one terminal room, shows you which one needs you, and keeps the
+                    rest working.
+                  </span>
+                </p>
+                <div className="btn-row">
+                  <a className="btn btn-primary" href="#install">
+                    Install RimZ <Chevron />
+                  </a>
+                  <Link className="btn btn-ghost" href={docsUrl}>
+                    Read the docs <Chevron />
+                  </Link>
+                </div>
+              </div>
+              {latestRelease ? (
+                <a className="badge" href={releaseUrl}>
+                  <span className="badge-tag">Latest</span>
+                  <span className="badge-main">{latestRelease.ref}</span>
+                  <span className="badge-side">
+                    Release notes <Chevron />
+                  </span>
+                </a>
+              ) : null}
+            </div>
           </div>
+        </section>
 
-          <div className="shot-frame">
+        {/* ---------- the live room ---------- */}
+        <section className="wrap demo" aria-label="Interactive RimZ room">
+          <div className="fig-head">
+            <span>
+              <i aria-hidden="true" className="sq" />A live room, simulated in your browser
+            </span>
+            <span className="fig-hint">Click a card</span>
+          </div>
+          <RoomDemo />
+          <p className="fig-cap">
+            Six agents across three worktrees. When one stops to ask, the cockpit counts it, and its pane is one click
+            away.
+          </p>
+        </section>
+
+        {/* ---------- supported agents ---------- */}
+        <section className="wrap agents" id="agents">
+          <ul className="agent-grid">
+            {agentMarks.map(({ name, tier, color, Mark }) => (
+              <li className={'agent ' + tier} key={name} style={{ '--brand': color } as React.CSSProperties}>
+                <Mark className="agent-glyph" />
+                <span>{name}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="agents-sub">
+            Works with the agent CLIs you already use, unmodified. Claude Code and Codex are fully supported; the
+            dimmer ones are alpha or experimental.{' '}
+            <Link href={agentSupportUrl}>
+              Per-agent detail <Chevron />
+            </Link>
+          </p>
+        </section>
+
+        {/* ---------- capabilities ---------- */}
+        <section className="wrap section">
+          <Eyebrow>What it does</Eyebrow>
+          <h2>Quiet until an agent needs you.</h2>
+          <Rule />
+          <ol className="caps">
+            {capabilities.map((cap) => (
+              <li className="cap" key={cap.n}>
+                <span aria-hidden="true" className="cap-n">
+                  {cap.n}
+                </span>
+                <div className="cap-text">
+                  <h3>{cap.title}</h3>
+                  <p>{cap.body}</p>
+                  <Link className="more" href={withBasePath(cap.href)}>
+                    Learn more <Chevron />
+                  </Link>
+                </div>
+                <div aria-hidden="true" className="cap-widget">
+                  <Widget kind={cap.widget} />
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {/* ---------- the real thing ---------- */}
+        <section className="wrap section">
+          <Eyebrow>Real screenshots</Eyebrow>
+          <h2>The room itself.</h2>
+          <Rule />
+          <div className="shots">
             <Gallery slides={slides} />
           </div>
         </section>
 
-        {/* ---------- supported agents ----------
-            Vendor marks only, all one ink. A row of thirteen brand palettes
-            would shout louder than anything RimZ has to say, and the point of
-            the strip is recognition, not decoration. */}
-        <section className="section section-tight wrap" id="agents">
-          <ul className="agent-marks reveal">
-            {agentMarks.map(({ name, tier, Mark }) => (
-              <li className={`agent-mark ${tier}`} key={name}>
-                <Mark className="agent-glyph" />
-                <span className="agent-name">{name}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="works-sub">
-            The agents you already run, stock: your flags, your config, and the official apps keep
-            working. Claude Code and Codex are the daily drivers; the lighter marks are alpha or
-            experimental. <Link href={agentSupportUrl}>Per-agent detail</Link>
+        {/* ---------- everyday moves ---------- */}
+        <section className="wrap section">
+          <Eyebrow>Everyday moves</Eyebrow>
+          <h2>One CLI for you, your scripts, and your agents.</h2>
+          <Rule />
+          <p className="lede">
+            These commands work from any pane in the room and from any script or CI job that can reach it. They
+            build on each other: a profile becomes a team, the team gets its own worktree, its agents take messages,
+            and a schedule runs the whole thing overnight.
           </p>
+          <SceneTabs scenes={scenes} />
         </section>
 
-        {/* ---------- why rimz ----------
-            The header is a split on purpose: the right column carries the one
-            capture on the page that is fully legible at rendered size, so the
-            section opens with proof instead of another wall of claims. */}
-        <section className="section wrap">
-          <div className="why-head reveal">
-            <div className="why-intro">
-              <h2 className="section-label">Why RimZ?</h2>
-              <p className="why-lede">
-                One lightweight binary inside the terminal you already use, and the whole fleet
-                reads at a glance.
+        {/* ---------- install ---------- */}
+        <section className="wrap section" id="install">
+          <Eyebrow>Get started</Eyebrow>
+          <h2>Install in one line.</h2>
+          <Rule />
+          <div className="start">
+            <div className="start-l">
+              <InstallTabs methods={installMethods} />
+              <p className="start-next">
+                Then run <code>rimz</code> in your project and start agents the way you already do.{' '}
+                <Link href={quickstartUrl}>
+                  Quickstart <Chevron />
+                </Link>
               </p>
             </div>
-            <figure className="why-card">
-              <Image
-                alt="A single RimZ agent card: working state, task, model and effort, context health bar, token counts, live dollar cost, and the subagent tree."
-                className="why-card-shot"
-                height={574}
-                src={withBasePath(`${assetBase}/rimz-card.png`)}
-                width={1236}
-              />
-              <figcaption>An agent card, up close.</figcaption>
-            </figure>
-          </div>
-
-          <div className="fgroups reveal">
-            {featureGroups.map((group) => (
-              <section className="fgroup" key={group.title}>
-                <h3>{group.title}</h3>
-                <dl className="fitems">
-                  {group.items.map((item) => (
-                    <div className="fitem" key={item.term}>
-                      <dt>{item.term}</dt>
-                      <dd>{item.note}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
-            ))}
-          </div>
-        </section>
-
-        {/* ---------- everyday moves ----------
-            The command column is narrower than the container on purpose: a
-            shell line reads worse the wider it gets, and the aligned trailing
-            comments stop scanning once the gap grows past a few words. */}
-        <section className="section wrap">
-          <h2 className="section-label">Everyday moves</h2>
-          <div className="moves-body reveal">
-            <p className="lede">
-              These run from any pane in the room, and from any script or CI job that reaches it.
-              They compose: a profile becomes a team, the team lands in a worktree, the
-              worktree&rsquo;s agents take messages, and a schedule fires the whole thing while you
-              sleep.
-            </p>
-            <SceneTabs scenes={scenes} />
+            <div className="start-r">
+              <p className="start-k">What stays exactly as it is:</p>
+              <ul className="checks">
+                {leavesAlone.map((item) => (
+                  <li key={item}>
+                    <svg aria-hidden="true" viewBox="0 0 12 12">
+                      <path d="m2 6.5 2.5 2.5L10 3" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                    </svg>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </section>
       </main>
 
       <footer className="foot">
-        <div className="foot-cta">
-          <h2>Run the room.</h2>
-          <p className="foot-proof">
-            RimZ is built with RimZ: the fleet behind the repository routinely runs 50 to 100
-            concurrent agents across parallel worktrees.
-          </p>
-          <div className="foot-buttons">
-            <Link className="btn btn-primary" href={docsUrl}>
-              Read the docs →
-            </Link>
-            <a className="btn btn-secondary" href={productGitHubUrl}>
-              ★ Star on GitHub
-            </a>
+        <DotField className="foot-field" variant="band" />
+        <div className="wrap foot-grid">
+          <div className="foot-brand">
+            <span className="wordmark">
+              RimZ
+              <span aria-hidden="true" className="cursor" />
+            </span>
+            <p>Built with RimZ, by a fleet of agents and the humans who answer them.</p>
+          </div>
+          <div className="foot-col">
+            <h4>Docs</h4>
+            <Link href={quickstartUrl}>Quickstart</Link>
+            <Link href={docsUrl}>Guide</Link>
+            <Link href={agentSupportUrl}>Agent support</Link>
+          </div>
+          <div className="foot-col">
+            <h4>Project</h4>
+            <a href={productGitHubUrl}>GitHub</a>
+            <a href={releaseUrl}>Releases</a>
+            <a href={productGitHubUrl + '/blob/main/LICENSE'}>License</a>
+          </div>
+          <div className="foot-col">
+            <h4>For agents</h4>
+            <a href={withBasePath('/llms.txt')}>llms.txt</a>
+            <a href={withBasePath('/llms-full.txt')}>llms-full.txt</a>
           </div>
         </div>
-        <div className="foot-bottom">
-          <span>© {new Date().getFullYear()} RimZ · MIT</span>
-          <span className="links">
-            <a href={productGitHubUrl}>GitHub</a>
-            <Link href={docsUrl}>Docs</Link>
-            <a href={`${productGitHubUrl}/blob/main/LICENSE`}>License</a>
+        <div className="wrap foot-bottom">
+          <Rule />
+          <span>
+            © {year} RimZ · MIT
           </span>
         </div>
       </footer>
