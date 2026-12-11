@@ -751,7 +751,7 @@ function providerHeader(b: Block, kind: Kind): Row {
   if (!b.credits) return pin(left, [], BLOCK);
   const { count: n, expirySec } = b.credits;
   const expiry = expiryLabel(expirySec);
-  const credits = n + ' reset credits; RimZ redeems them when a window runs dry. The nearest expires in ' + expiry;
+  const credits = n + ' reset credit' + (n === 1 ? '' : 's') + '; RimZ spends one that would otherwise expire unused. The nearest expires in ' + expiry;
   return pin(
     left,
     [
