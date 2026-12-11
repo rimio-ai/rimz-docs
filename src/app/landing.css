@@ -776,6 +776,16 @@ body:has(.landing) {
 }
 
 .landing .sc-key:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+/* A provider tab is one row tall; on touch widths its twin takes the tap, padded to 44px. */
+@media (max-width: 1099.98px), (pointer: coarse) {
+  .landing .sc-key[data-tab] {
+    box-sizing: content-box;
+    padding: 15px 2px;
+    margin: -15px -2px;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+}
 .landing .sc-key[data-hover] { background: rgba(192, 202, 245, 0.06); box-shadow: inset 0 0 0 1px rgba(192, 202, 245, 0.14); }
 
 /* Every scene's caption sits in one cell, so the tallest sets the height and a scene change moves nothing below. */

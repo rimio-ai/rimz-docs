@@ -299,6 +299,7 @@ export function Showcase() {
                     aria-pressed={k.pressed}
                     className="sc-key"
                     data-hover={k.key === hovered ? '' : undefined}
+                    data-tab={k.key.startsWith('tab:') ? '' : undefined}
                     key={k.key}
                     onClick={k.pick}
                     onFocus={() => setRoving(k.key)}
