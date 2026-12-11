@@ -106,6 +106,7 @@ export function Showcase() {
   const paneRef = useRef<HTMLDivElement>(null);
   const helpRef = useRef<HTMLButtonElement>(null);
   const legendRef = useRef<HTMLDivElement>(null);
+  const legendBoxRef = useRef<HTMLDivElement>(null);
   const size = useRoomSize(roomRef);
   const stacked = size.rows > ROOM_ROWS;
   const reduced = useSyncExternalStore(subscribeReduced, () => matchMedia(REDUCED).matches, () => false);
@@ -175,7 +176,10 @@ export function Showcase() {
   const { rows, hits } = useMemo(() => composeRoom(world, { t: clock, selection, provider, help, size }), [world, clock, selection, provider, help, size]);
 
   useEffect(() => {
-    if (help) legendRef.current!.focus();
+    if (!help) return;
+    legendRef.current!.focus({ preventScroll: true });
+    // The box rises from its button, so on a phone it can open above the screen.
+    legendBoxRef.current!.scrollIntoView({ block: 'nearest' });
   }, [help]);
   const openHelp = () => {
     dispatch('hold');
@@ -350,10 +354,12 @@ export function Showcase() {
               {help && (
                 <div
                   aria-label="Sidebar help"
-                  aria-modal="true"
                   className="sc-legend"
                   onBlur={(e) => {
-                    if (!e.currentTarget.contains(e.relatedTarget)) setHelp(false);
+                    if (e.currentTarget.contains(e.relatedTarget)) return;
+                    setHelp(false);
+                    // An outside click on nothing focusable would leave focus on the body.
+                    if (!e.relatedTarget) helpRef.current!.focus({ preventScroll: true });
                   }}
                   onClick={closeHelp}
                   onKeyDown={(e) => {
@@ -366,12 +372,15 @@ export function Showcase() {
                   role="dialog"
                   tabIndex={-1}
                 >
-                  {hits.legend && <span aria-hidden="true" className="sc-legend-box" style={place(hits.legend)} />}
-                  <ul className="sr-only">
-                    {helpLegend().map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
+                  {hits.legend && (
+                    <div className="sc-legend-box" ref={legendBoxRef} style={place(hits.legend)}>
+                      <ul className="sr-only">
+                        {helpLegend().map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

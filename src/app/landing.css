@@ -793,7 +793,7 @@ body:has(.landing) {
 /* The footer's `? for help` takes the pointer itself; the open overlay covers the screen so a click only closes it. */
 .landing .sc-help { pointer-events: auto; cursor: pointer; }
 .landing .sc-legend { position: absolute; inset: 0; outline: none; }
-.landing .sc-legend-box { position: absolute; top: 0; left: 0; border-radius: 3px; }
+.landing .sc-legend-box { position: absolute; top: 0; left: 0; border-radius: 3px; scroll-margin-top: 65px; }
 .landing .sc-help:hover,
 .landing .sc-key[data-hover] { background: rgba(192, 202, 245, 0.06); box-shadow: inset 0 0 0 1px rgba(192, 202, 245, 0.14); }
 
