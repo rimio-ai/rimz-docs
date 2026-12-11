@@ -20,9 +20,10 @@ const text = (row: Row) => row.map((s) => s.text).join('');
 
 const SCENES = [teams, mixedCrew, livingCards, workflows, limits, stats];
 
-test('every open pane starts with history at t=0 and at the key frame, not an empty top', () => {
+test('every pane a scene shows as it plays opens on history, not an empty top', () => {
   for (const scene of SCENES) {
-    for (const t of [0, scene.keyFrameMs]) {
+    const times = [scene.keyFrameMs, ...Array.from({ length: scene.durationMs / 500 + 1 }, (_, i) => i * 500)];
+    for (const t of times) {
       const w = worldAt(scene, t);
       const { panes, rects } = windowRects(w, w.selection);
       for (const r of rects.filter((r) => r.h > 1)) {
