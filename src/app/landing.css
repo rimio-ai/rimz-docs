@@ -1403,6 +1403,54 @@
   }
 }
 
+/* ---- touch widths: every control a 44 px target ---- */
+@media (max-width: 1099.98px), (pointer: coarse) {
+  .landing .btn,
+  .landing .btn-sm,
+  .landing .more {
+    height: 44px;
+  }
+
+  .landing .copy-btn,
+  .landing .badge,
+  .landing .sc-tab,
+  .landing .tab,
+  .landing .install-tab {
+    min-height: 44px;
+  }
+
+  .landing .nav .wordmark {
+    min-width: 44px;
+    padding: 10px 0;
+  }
+
+  .landing .nav-links a,
+  .landing .install-tab,
+  .landing .foot-col a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .landing .foot-col a {
+    justify-content: flex-start;
+  }
+
+  /* Links inside a sentence grow their hit area, not the line. */
+  .landing .agents-sub a,
+  .landing .hero-facts a,
+  .landing .start-next a {
+    padding: 12px 0;
+    margin: -12px 0;
+  }
+
+  .landing .foot-col {
+    gap: 0;
+  }
+}
+
 /* ---- motion preferences ---- */
 @media (prefers-reduced-motion: reduce) {
   .landing *,
