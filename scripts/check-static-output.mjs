@@ -147,7 +147,7 @@ for (const section of ['What it does', 'Everyday moves', 'id="install"']) {
 }
 assert.ok(homeHtml.includes('id="agents"'), 'the homepage dropped the #agents anchor');
 // Every install method renders into the static HTML of the install section.
-for (const method of ['install.sh | sh', 'brew install', 'cargo install']) {
+for (const method of ['curl -fsSL', 'brew install', 'cargo install']) {
   assert.ok(homeHtml.includes(method), `the homepage is missing the ${method} install method`);
 }
 assert.ok(

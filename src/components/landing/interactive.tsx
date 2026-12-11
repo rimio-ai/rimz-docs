@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import {
-  useCallback,
   useEffect,
   useRef,
   useState,
@@ -10,17 +9,34 @@ import {
   type ReactNode,
 } from 'react';
 
-/** Copy-to-clipboard state shared by every copy affordance on the page. */
-function useCopy(): [boolean, (text: string) => void] {
+/** The page's copy affordance: it reads "copied" for two seconds and says so to screen readers. */
+function CopyButton({ label, text, tone }: { label: string; text: string; tone: 'on-dark' | 'on-light' }) {
   const [copied, setCopied] = useState(false);
 
-  const copy = useCallback((text: string) => {
-    void navigator.clipboard?.writeText(text).catch(() => undefined);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1300);
-  }, []);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
-  return [copied, copy];
+  return (
+    <>
+      <button
+        aria-label={label}
+        className={'copy-btn ' + tone + (copied ? ' ok' : '')}
+        onClick={() => {
+          void navigator.clipboard?.writeText(text).catch(() => undefined);
+          setCopied(true);
+        }}
+        type="button"
+      >
+        {copied ? 'copied' : 'copy'}
+      </button>
+      <span aria-live="polite" className="sr-only">
+        {copied ? 'Copied to the clipboard' : ''}
+      </span>
+    </>
+  );
 }
 
 /**
@@ -281,8 +297,6 @@ export function Terminal({
   lines: CodeLine[];
   raw: string;
 }) {
-  const [copied, copy] = useCopy();
-
   return (
     <div className="term">
       <div className="term-bar">
@@ -292,14 +306,7 @@ export function Terminal({
           <i />
         </span>
         <span className="title">{title}</span>
-        <button
-          aria-label="Copy commands"
-          className={copied ? 'copy-btn on-dark ok' : 'copy-btn on-dark'}
-          onClick={() => copy(raw)}
-          type="button"
-        >
-          {copied ? 'copied' : 'copy'}
-        </button>
+        <CopyButton label="Copy commands" text={raw} tone="on-dark" />
       </div>
       <div className="term-body">
         {lines.map((line, index) => (
@@ -377,16 +384,22 @@ export type InstallMethod = {
   emphasis?: string;
 };
 
-/** Splits a command around its emphasised segment, on the first match. */
+/**
+ * Shows a pipeline one stage per line, joined by a continuation backslash, so
+ * the `| sh` that runs it stays in view while a long URL scrolls; the copy
+ * button still takes the one-line command. Then splits the text around its
+ * emphasised segment, on the first match.
+ */
 function renderCommand({ command, emphasis }: InstallMethod) {
-  const at = emphasis ? command.indexOf(emphasis) : -1;
-  if (at < 0 || !emphasis) return command;
+  const shown = command.replaceAll(' | ', ' \\\n    | ');
+  const at = emphasis ? shown.indexOf(emphasis) : -1;
+  if (at < 0 || !emphasis) return shown;
 
   return (
     <>
-      {command.slice(0, at)}
+      {shown.slice(0, at)}
       <b className="em">{emphasis}</b>
-      {command.slice(at + emphasis.length)}
+      {shown.slice(at + emphasis.length)}
     </>
   );
 }
@@ -406,7 +419,6 @@ function renderCommand({ command, emphasis }: InstallMethod) {
  */
 export function InstallTabs({ methods }: { methods: InstallMethod[] }) {
   const [active, setActive] = useState(methods[0].id);
-  const [copied, copy] = useCopy();
   const method = methods.find((item) => item.id === active) ?? methods[0];
   const ids = methods.map((item) => item.id);
 
@@ -435,14 +447,7 @@ export function InstallTabs({ methods }: { methods: InstallMethod[] }) {
             </button>
           ))}
         </div>
-        <button
-          aria-label={`Copy the ${method.label} command`}
-          className={copied ? 'copy-btn on-light ok' : 'copy-btn on-light'}
-          onClick={() => copy(method.command)}
-          type="button"
-        >
-          {copied ? 'copied' : 'copy'}
-        </button>
+        <CopyButton label={`Copy the ${method.label} command`} text={method.command} tone="on-light" />
       </div>
 
       <div className="install-body">
