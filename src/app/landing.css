@@ -1131,7 +1131,6 @@
   background: var(--t-bg);
   border: 1px solid var(--line-strong);
   color: var(--t-fg);
-  max-width: 980px;
 }
 
 .landing .term-bar {
