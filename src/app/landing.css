@@ -200,6 +200,7 @@
   background: var(--bg-chip);
   color: var(--ink);
   padding: 1px 6px;
+  white-space: nowrap;
 }
 
 /* ---- buttons: square, with a chevron ---- */

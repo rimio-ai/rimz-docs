@@ -158,9 +158,9 @@ export const scenes: Scene[] = [
     lede: (
       <>
         Every agent answers to a <span className="em">handle</span>, named by kind, profile, or team
-        role. Every message becomes a durable record, so it lands: parked at the turn boundary by
-        default, <code>--steer</code> to interrupt the live turn now, <code>--schedule</code> to
-        deliver later.
+        role. Every message becomes a durable record, so it lands: now if the agent is free, else at
+        the turn&rsquo;s end; <code>--steer</code> to type into the running turn, <code>--interrupt</code> to
+        stop the turn first, <code>--schedule</code> to deliver later.
       </>
     ),
     lines: [
@@ -183,9 +183,9 @@ export const scenes: Scene[] = [
       {
         tokens: [
           { text: 'rimz', kind: 'cmd' },
-          { text: ' message @coder ' },
-          { text: '--wait', kind: 'flag' },
-          { text: ' ' },
+          { text: ' message ' },
+          { text: '--schedule 30m', kind: 'flag' },
+          { text: ' @coder ' },
           { text: '"did the migration land? one line"', kind: 'str' },
         ],
       },
@@ -203,7 +203,7 @@ export const scenes: Scene[] = [
     raw: [
       'rimz message @claude "add coverage for the expiry edge cases"',
       'rimz message --steer @codex "stop: the parser test comes first"',
-      'rimz message @coder --wait "did the migration land? one line"',
+      'rimz message --schedule 30m @coder "did the migration land? one line"',
       'git diff main | rimz message @reviewer --stdin "review this"',
     ].join('\n'),
   },
