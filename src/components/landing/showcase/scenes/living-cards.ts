@@ -296,6 +296,7 @@ export const livingCards: Scene<World> = {
         const a = card(w, 'atlas');
         a.role = 'delegating';
         a.context = { kind: 'compacted' };
+        a.compactions = 1;
         const p = pane(w, 'atlas');
         p.lines.push({ kind: 'note', text: '✻ Conversation compacted · ctrl+o for history' });
         p.working = { verb: 'Orchestrating', detail: '4m 31s · ↓ 2.1k tokens' };
@@ -346,6 +347,7 @@ export const livingCards: Scene<World> = {
         d.usd = 2.13;
         d.context = { kind: 'compacted' };
         d.compacted = true;
+        d.compactions = 1;
         const p = pane(w, 'docs');
         p.lines.push({ kind: 'note', text: '⎿  Compacted (ctrl+o to see full summary)' });
         p.working = undefined;

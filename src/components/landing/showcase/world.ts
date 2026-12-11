@@ -72,6 +72,8 @@ export type Card = {
   cache?: Cache;
   /** Compacted since its last real prompt: no age pin and no cache line. */
   compacted?: boolean;
+  /** Compactions this session, counted on the stats row once a reading follows. */
+  compactions?: number;
   subagents?: Entry[];
   launched?: Entry[];
   /** Agents it waits on. */

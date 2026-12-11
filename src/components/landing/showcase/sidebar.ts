@@ -520,8 +520,12 @@ function stats(card: Card): Row {
     ...split.flatMap((f, i) => (i ? [blank(1), ...f] : f)),
     sep(),
     seg(card.hit + '%', { fg: hitTone, title: 'Cache hit rate this session' }),
+    // labels/meters.rs::context_compaction_spans
+    ...(card.compactions ? [sep(), seg('↻', { fg: tone.warn, title: COMPACTIONS }), seg(' ' + card.compactions, { fg: tone.muted, title: COMPACTIONS })] : []),
   ];
 }
+
+const COMPACTIONS = 'Compactions this session';
 
 /** gauge.rs::cache_line: the countdown in the warning band, or the expired notice. */
 function cacheLine(card: Card): Row | null {
@@ -530,7 +534,8 @@ function cacheLine(card: Card): Row | null {
   const p = phase(c);
   if (p.kind === 'calm') return null;
   if (p.kind === 'closing') {
-    const text = G.timer + ' cache expires in ' + Math.max(1, Math.ceil(p.leftSec / 60)) + 'm';
+    const left = p.leftSec < 60 ? Math.ceil(p.leftSec) + 's' : Math.max(1, Math.ceil(p.leftSec / 60)) + 'm';
+    const text = G.timer + ' cache expires in ' + left;
     return [blank(2), seg(text, { fg: heatTone(p.heat), title: 'The prompt cache expires unless the agent runs before then' })];
   }
   const row: Row = [blank(2), seg('◉ cache expired', { fg: tone.cacheExpired, title: 'The prompt cache has expired' })];

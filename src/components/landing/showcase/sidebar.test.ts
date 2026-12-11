@@ -131,6 +131,20 @@ test('the key frame shows every living-card behaviour at once', () => {
   assert.ok(lines.includes(' ─── Claude · w ──── Codex ──── Antigravity ──── Pi ─ '), 'one rail tab per provider');
 });
 
+test('a native compaction joins the stats row once a fresh reading lands; a cache’s last minute counts in seconds', () => {
+  const card = (w: World, id: string) => {
+    const { rows, hits } = composeSidebar(w, { height: ROOM_ROWS - 1, selection: w.selection, tick: 0 });
+    const { top, height } = hits.cards.find((h) => h.id === id)!;
+    return rows.slice(top, top + height).map(text);
+  };
+  assert.ok(!card(worldAt(livingCards, 12_000), 'atlas').some((l) => l.includes('↻')), 'compacted and unmeasured: no stats row');
+  assert.ok(card(worldAt(livingCards, 14_500), 'atlas').some((l) => l.includes('% · ↻ 1')), 'the first reading after it');
+  const w = worldAt(livingCards, 9_000);
+  const docs = w.groups.flatMap((g) => g.cards).find((c) => c.id === 'docs')!;
+  docs.cache!.ageSec = docs.cache!.ttlSec - 41.5;
+  assert.ok(card(w, 'docs').some((l) => l.includes(G.timer + ' cache expires in 42s')));
+});
+
 test('each visible card is clickable and owns its own rows', () => {
   const { rows, hits } = sidebarAt(livingCards.keyFrameMs);
   assert.deepEqual(hits.cards.map((h) => h.id), ['atlas', 'scout', 'docs', 'notes', 'shim']);
