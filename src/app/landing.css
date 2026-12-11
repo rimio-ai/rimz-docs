@@ -1409,6 +1409,10 @@ body:has(.landing) {
   overflow-x: auto;
   scrollbar-width: thin;
   visibility: hidden;
+  /* The right edge fades while more of a long URL is hidden; scrolled to its
+     end, the padding carries the text clear of the fade. */
+  padding-right: 48px;
+  mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
 }
 
 .landing .install-cmd::before {
