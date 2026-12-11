@@ -528,11 +528,11 @@ test('Limits: the scene steps the dashboard through every provider while W: and 
 test('Limits: the shell shows the redeem in rimz stats --assists and every login in rimz accounts', () => {
   const lines = limitsAt(limits.keyFrameMs).shell.map((l) => l.trimEnd());
   const assists = lines.indexOf('$ rimz stats --assists -n 1');
-  assert.equal(lines[assists + 1], 'assists (all retained) — Auto-continue: 1 (after 0.4h parked) · Auto-compact: 1 · Auto-redeem: 1 (1 reset)');
+  assert.equal(lines[assists + 1], 'assists (all retained) — Auto-compact: 1 · Auto-redeem: 1 (1 reset)', 'run before the continue, which it cannot count yet');
   // A Claude credit that dies within a day of the spent window's reset is spent at level gain (auto_redeem.rs::redeem_verdict).
   assert.ok(lines[assists + 2].startsWith('2026-12-10 14:18 ↻ claude@work credit — doomed credit → budget reset ✓ · request '), lines[assists + 2]);
   assert.ok(lines.slice(assists + 2, assists + 4).join(' ').includes(' · 2 credits · expiry 2026-12-11 09:00 · natural reset 2026-12-10 14:27 · '));
-  assert.ok(lines.includes('… 2 older assists; rimz stats --assists -n 0 for all'));
+  assert.ok(lines.includes('… 1 older assist; rimz stats --assists -n 0 for all'));
   const accounts = lines.lastIndexOf('$ rimz accounts');
   assert.ok(accounts > assists);
   assert.deepEqual(lines.slice(accounts + 1), [
@@ -592,7 +592,7 @@ test('Stats: the dashboard tab holds rimz stats in the source’s order, a 113-c
     /^ +Models +HIT +TOK\/S +TOKENS/,
     /^ +Teams \$[\d,]+ +AGENT-TIME +Providers +HIT +SESSIONS/,
     /^ +Agents \$[\d,]+ · no owner \$[\d,]+ +Subagents \$[\d,]+/,
-    /^ +Assists {2}3 kinds · rimz stats --assists +←\/→ range · t\/w\/m\/y jump · r reload/,
+    /^ +Assists {2}2 kinds · rimz stats --assists +←\/→ range · t\/w\/m\/y jump · r reload/,
   ].map(line);
   assert.ok(order.every((at, i) => at >= 0 && (!i || at > order[i - 1])), order.join(' '));
   assert.ok(lines[order[0] - 6].includes('██████╗ ██╗███╗   ███╗  ███████╗'), 'the wordmark heads the frame');

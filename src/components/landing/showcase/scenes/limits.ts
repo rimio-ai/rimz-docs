@@ -106,12 +106,12 @@ function accounts(): AccountBlock[] {
   ];
 }
 
-/** `rimz stats --assists -n 1` just after the redeem (cli/stats/assists.rs::forensic_row_line): the newest assist, the rest folded. */
+/** `rimz stats --assists -n 1` just after the redeem and before the continue (cli/stats/assists.rs::forensic_row_line): the newest assist, the rest folded. */
 const ASSISTS = [
-  'assists (all retained) — Auto-continue: 1 (after 0.4h parked) · Auto-compact: 1 · Auto-redeem: 1 (1 reset)',
+  'assists (all retained) — Auto-compact: 1 · Auto-redeem: 1 (1 reset)',
   '2026-12-10 14:18 ↻ claude@work credit — doomed credit → budget reset ✓ · request 019b0f3e-6a21-7c40-8e15-3d9a2b7c4f10 · 2 credits' +
     ' · expiry 2026-12-11 09:00 · natural reset 2026-12-10 14:27 · windows 5h→2026-12-10 14:27, 7d→2026-12-13 18:12',
-  '… 2 older assists; rimz stats --assists -n 0 for all',
+  '… 1 older assist; rimz stats --assists -n 0 for all',
 ];
 
 const coder: Card = {

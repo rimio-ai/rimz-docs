@@ -62,8 +62,8 @@ const SUBAGENTS: [string, number][] = [
   ['codesearcher', 0.006],
 ];
 
-/** Scene 5's redeem, its park's continue and an earlier compaction: the assist log's only records. */
-const ASSISTS = ['Auto-continue: 1', 'Auto-compact: 1', 'Auto-redeem: 1'];
+/** Scene 5's redeem at 14:18 and an earlier compaction: the assist log's only records at 14:20, before its continue at 14:32. */
+const ASSISTS = ['Auto-compact: 1', 'Auto-redeem: 1'];
 
 const sum = (values: number[]) => values.reduce((n, v) => n + v, 0);
 
