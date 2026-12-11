@@ -20,7 +20,7 @@ export const gallery: Array<{
 }> = [
   {
     shot: 'rimz-full.png',
-    alt: 'A RimZ room in a Zellij session: a sidebar at left triages a fleet of coding agents, each a live card showing model, working state, token mix, and live dollar cost, while agents work in their own panes.',
+    alt: 'A RimZ room in a tmux session: a sidebar at left triages a fleet of coding agents, each a live card showing model, working state, token mix, and live dollar cost, while agents work in their own panes.',
     label: 'The room',
     caption: 'The sidebar triages the fleet on the left; agents work in their own panes.',
     width: 5344,
