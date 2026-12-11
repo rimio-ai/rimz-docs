@@ -1,6 +1,6 @@
 import { composeAgyPane } from './agy-pane.ts';
 import { composeClaudePane } from './claude-pane.ts';
-import type { Row } from './cells.ts';
+import { blank, type Row } from './cells.ts';
 import { composeCodexPane } from './codex-pane.ts';
 import { composePiPane } from './pi-pane.ts';
 import { composeShellPane, type ShellPane } from './shell-pane.ts';
@@ -58,6 +58,16 @@ const COMPOSERS: Record<Kind, typeof composeClaudePane> = {
   antigravity: composeAgyPane,
   pi: composePiPane,
 };
+
+/**
+ * A stack member tmux shrank to one row keeps the row its cursor was on
+ * (screen.c::screen_resize_y): the CLI's prompt line, the last that opens on
+ * a prompt glyph.
+ */
+export function composeCursorRow(pane: WindowPane, width: number, tick: number): Row {
+  const rows = composePane(pane, width, 12, { tick, active: false });
+  return rows.findLast((row) => /^\s*[❯›] /.test(row.map((s) => s.text).join(''))) ?? [blank(width)];
+}
 
 export function composePane(pane: WindowPane, width: number, height: number, opts: { tick: number; active: boolean }): Row[] {
   if (pane.kind === 'shell') return composeShellPane(pane, width, height);

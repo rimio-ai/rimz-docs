@@ -1,7 +1,7 @@
 import { blank, clip, rowWidth, seg, type Row, type Segment } from './cells.ts';
 import { layoutRects, parseLayout, type Rect } from './layout.ts';
 import { brand, tone, type Kind } from './palette.ts';
-import { composePane } from './pane.ts';
+import { composeCursorRow, composePane } from './pane.ts';
 import { composeSidebar, SIDEBAR_COLS, type Hits } from './sidebar.ts';
 import type { World } from './world.ts';
 
@@ -90,8 +90,13 @@ export function composeRoom(
           : [seg(' ' + pane.title + ' ', { fg: brand[pane.kind] })];
     titles.set(p.y - 1 + ':' + (p.x + 2), clip(label, p.w - 3));
   }
+  // The window frame meets the grid's last column, so a pane there keeps it clear, as a terminal's padding would.
   const bodies = new Map(
-    rects.map((p) => [p.id, p.h === 1 ? [[blank(p.w)]] : composePane(panes[p.id], p.w, p.h, { tick, active: p.id === selection })]),
+    rects.map((p) => {
+      const w = p.x + p.w < size.cols ? p.w : p.w - 1;
+      const body = p.h === 1 ? [composeCursorRow(panes[p.id], w, tick)] : composePane(panes[p.id], w, p.h, { tick, active: p.id === selection });
+      return [p.id, w < p.w ? body.map((row) => [...row, blank(1)]) : body];
+    }),
   );
 
   const rows: Row[] = [];

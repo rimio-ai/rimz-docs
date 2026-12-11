@@ -63,13 +63,30 @@ test('the room holds its size on every tick of every scene, whichever card is se
   }
 });
 
+test('no pane text touches the room’s right edge: its last column stays clear, like a terminal’s padding', () => {
+  for (const scene of SCENES) {
+    for (let t = 0; t <= scene.durationMs; t += 1000) {
+      const w = worldAt(scene, t);
+      for (const size of [{ cols: ROOM_COLS, rows: ROOM_ROWS }, ...NARROW]) {
+        composeRoom(w, { t, selection: w.selection, size }).rows.forEach((row, i) => {
+          // A phone stacks the sidebar, full width, over the panes.
+          if (size.cols === SIDEBAR_COLS && i < ROOM_ROWS) return;
+          const last = cellAt(row, size.cols - 1);
+          assert.ok(!last.text.trim() || last.pixel?.kind === 'box', `${scene.id} ${size.cols}x${size.rows} t=${t} row ${i}: ${text(row)}`);
+        });
+      }
+    }
+  }
+});
+
 test('below desktop width the work area keeps the selected pane’s column at desktop heights, beside the sidebar and then under it', () => {
   const ACTIVE = '#7aa2f7';
   const t = 5_000;
   const w = worldAt(teams, t);
   const wide = composeRoom(w, { t, selection: 'coder' });
   const { panes } = windowRects(w, 'coder');
-  const paneText = (id: string, cols: number) => composePane(panes[id], cols, 25, { tick: 50, active: id === 'coder' }).map(text);
+  // Each column here meets the room's right edge, which keeps its last cell clear.
+  const paneText = (id: string, cols: number) => composePane(panes[id], cols - 1, 25, { tick: 50, active: id === 'coder' }).map((row) => text(row) + ' ');
 
   const sidebar = composeSidebar(w, { height: ROOM_ROWS - 1, selection: 'coder', tick: 50 }).rows.map(text);
 
@@ -369,10 +386,12 @@ test('the check-in wakes the watcher, which opens in the stack and sleeps again 
   const before = flowAt(5_500);
   assert.match(before.card('watcher')[1], /wakes in 1m/);
   assert.match(before.room[50], /┣━━ watcher \(@amber-heron\) ━+┫/);
+  assert.match(before.room[51], /┃› Ask Codex to do anything +┃/, 'the collapsed watcher keeps its cursor row, the composer');
   const woken = flowAt(6_000);
   assert.ok(FRAMES.working.includes([...woken.card('watcher')[0]][1]));
   assert.ok(!woken.card('watcher').some((l) => l.includes(' timer · ')), 'the fired timer is consumed');
   assert.match(woken.room[0], /┳━━ steward \(@still-brook\) ━+┳━━ bash /);
+  assert.match(woken.room[1], /┃❯ +┃/, 'the collapsed steward keeps its prompt row');
   assert.match(woken.room[2], /┣━━ watcher \(@amber-heron\) ━+┫/);
   assert.match(woken.room.join('\n'), /› Type: WAIT .*\n.*From: @rimz.*\n.*Content:.*\n.*waited 30m \[watch-quiet-fern\]/);
   const asleep = flowAt(7_400).card('watcher');
@@ -398,7 +417,7 @@ test('the shell pane prints rimz workflow show and rimz loop list in their own c
   const width = shell[0].length;
   const step = shell.find((l) => l.includes('coder  @swift-otter'))!;
   assert.deepEqual([step.indexOf('3'), step.indexOf('▸'), step.indexOf('agent'), step.indexOf('coder')], [4, 6, 9, 19], 'index, glyph, kind and subject at columns 5, 7, 10 and 20');
-  assert.ok(step.endsWith(' 1h12m'), 'the duration ends at the right edge');
+  assert.ok(step.endsWith(' 1h12m '), 'the duration ends a cell short of the right edge');
   assert.equal(shell[shell.indexOf(step) + 1].indexOf('running · mid-turn since 01:43'), 19);
   assert.ok(shell.includes('ship · running 1h40m'.padEnd(width)));
   const at = shell.findIndex((l) => l.startsWith('$ rimz loop list'));
@@ -411,7 +430,7 @@ test('the shell pane prints rimz workflow show and rimz loop list in their own c
       '  NAME  RUNS               NEXT    ACTION         LAST',
       '  lint  cron `30 * * * *`  in 32m  run make lint  ✓ 28m ago',
       '',
-      'WAITING' + ' '.repeat(width - 26) + 'one-offs, fire once',
+      'WAITING' + ' '.repeat(width - 27) + 'one-offs, fire once',
       '  NAME   WAITING FOR                           THEN',
       '  bump   once at 2026-12-11 02:00 · deps bump  launch bumper',
       '  notes  once at 2026-12-11 07:00 · changelog  launch writer',
@@ -563,7 +582,7 @@ test('Stats: the dashboard tab holds rimz stats in the source’s order, a 113-c
   const { rows, lines, sidebar, line } = statsAt(stats.keyFrameMs);
   assert.match(text(rows[0]), /┳━━ rimz ━+$/);
   assert.equal(rows[0].find((s) => s.text === ' rimz ')?.fg, tone.muted, 'a pane with no RimZ title shows its command, muted');
-  assert.ok(lines.every((l) => !l.slice(0, 6).trim() && !l.slice(6 + 113).trim()), 'six columns either side');
+  assert.ok(lines.every((l) => !l.slice(0, 5).trim() && !l.slice(5 + 113).trim()), 'five columns either side, and the right edge’s clear cell');
   const order = [
     /The control room for your coding agents/,
     /^ +Token activity/,

@@ -9,7 +9,7 @@ import { statsFrame, type StatsPane } from './stats-pane.ts';
 const text = (row: Row) => row.map((s) => s.text).join('');
 
 test('every range of the stats dashboard fits its pane whole, from 46 columns to the 113 cap', () => {
-  // The page gives the pane 54 columns at 390 px, 50 at 768 and 66 at 1024.
+  // The page gives the pane 53 columns at 390 px, 49 at 768 and 65 at 1024, its last column kept clear.
   const frames = [2_000, 6_000, 10_000, 14_000].map((t) => worldAt(stats, t).windows[0].panes.dashboard as StatsPane);
   assert.deepEqual(
     frames.map((p) => p.range),
