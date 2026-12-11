@@ -209,20 +209,22 @@ export default function HomePage() {
 
         {/* ---------- supported agents ---------- */}
         <section className="wrap agents" id="agents">
-          <ul className="agent-grid">
+          <ul className="agent-grid" style={{ '--n': agentMarks.length } as React.CSSProperties}>
             {agentMarks.map(({ name, tier, color, Mark }) => (
               <li className={'agent ' + tier} key={name} style={{ '--brand': color } as React.CSSProperties}>
                 <Mark className="agent-glyph" />
                 <span>{name}</span>
               </li>
             ))}
+            <li className="agent agent-more">
+              <Link href={agentSupportUrl} prefetch={false}>
+                Per-agent detail <Chevron />
+              </Link>
+            </li>
           </ul>
           <p className="agents-sub">
             Works with the agent CLIs you already use, unmodified. Claude Code and Codex are fully supported; the
-            dimmer ones are alpha or experimental.{' '}
-            <Link href={agentSupportUrl} prefetch={false}>
-              Per-agent detail <Chevron />
-            </Link>
+            dimmer ones are alpha or experimental.
           </p>
         </section>
 

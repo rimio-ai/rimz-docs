@@ -816,8 +816,9 @@
   list-style: none;
   margin: 0;
   padding: 0;
+  --cols: 7;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
   border-top: 1px solid var(--line);
   border-left: 1px solid var(--line);
 }
@@ -862,6 +863,26 @@
   color: var(--mute);
 }
 
+/* Spans the rest of the last row (--n agents before it), so no cell stands empty. */
+.landing .agent.agent-more {
+  grid-column: span calc(var(--cols) - mod(var(--n), var(--cols)));
+  padding: 0;
+}
+
+.landing .agent-more a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 0 16px;
+}
+
+.landing .agent-more a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .landing .agents-sub {
   margin: 18px 0 0;
   font-size: 14px;
@@ -869,7 +890,6 @@
   max-width: 80ch;
 }
 
-.landing .agents-sub a,
 .landing .hero-facts a,
 .landing .start-next a {
   color: var(--ink);
@@ -878,11 +898,32 @@
   gap: 6px;
 }
 
-.landing .agents-sub a:hover,
 .landing .hero-facts a:hover,
 .landing .start-next a:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+@media (max-width: 1199.98px) {
+  .landing .agent-grid {
+    --cols: 5;
+  }
+}
+
+@media (max-width: 859.98px) {
+  .landing .agent-grid {
+    --cols: 4;
+  }
+}
+
+@media (max-width: 640px) {
+  .landing .agent-grid {
+    --cols: 2;
+  }
+  .landing .agent,
+  .landing .agent-more a {
+    padding: 0 12px;
+  }
 }
 
 /* ---- capabilities ---- */
@@ -1457,7 +1498,6 @@
   }
 
   /* Links inside a sentence grow their hit area, not the line. */
-  .landing .agents-sub a,
   .landing .hero-facts a,
   .landing .start-next a {
     padding: 12px 0;
