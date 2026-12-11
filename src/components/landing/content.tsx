@@ -4,13 +4,15 @@ import type { InstallMethod, Scene } from './interactive';
  * Hero gallery. Every one of these is a window capture that ships with its own
  * rounded corners and drop shadow in the alpha channel, so they float on the
  * canvas rather than sitting in a frame. `shot` names a file inside the
- * versioned docs-asset directory.
+ * versioned docs-asset directory, which the zoom view opens; the column shows
+ * WebP copies in public/landing, made with
+ * `ffmpeg -i <shot> -vf scale=<width>:-1:flags=lanczos -c:v libwebp -quality 82 -pix_fmt yuva420p`
+ * at the widths Gallery lists.
  */
 export const gallery: Array<{
   shot: string;
   alt: string;
-  /** Not painted anywhere: the gallery's switcher is an unlabeled hairline, so
-   *  this is the accessible name of that slide's control. */
+  /** The slide's tab. */
   label: string;
   caption: string;
   width: number;
@@ -19,7 +21,7 @@ export const gallery: Array<{
   {
     shot: 'rimz-full.png',
     alt: 'A RimZ room in a Zellij session: a sidebar at left triages a fleet of coding agents, each a live card showing model, working state, token mix, and live dollar cost, while agents work in their own panes.',
-    label: 'the room',
+    label: 'The room',
     caption: 'The sidebar triages the fleet on the left; agents work in their own panes.',
     width: 5344,
     height: 3044,
@@ -27,7 +29,7 @@ export const gallery: Array<{
   {
     shot: 'rimz-gallery.png',
     alt: 'The RimZ sidebar in detail: agent cards with model and effort, context health bars, token mix, live cost, and a provider dashboard tracking plan and budget windows.',
-    label: 'the sidebar',
+    label: 'The sidebar',
     caption: 'Working state, model and effort, context health, live cost, and the subagent tree.',
     width: 5344,
     height: 3044,

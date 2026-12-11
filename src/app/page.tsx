@@ -76,6 +76,7 @@ export const metadata: Metadata = {
 
 const slides = gallery.map((item) => ({
   src: withBasePath(assetBase + '/' + item.shot),
+  thumbs: withBasePath('/landing/' + item.shot.replace(/\.png$/, '')),
   alt: item.alt,
   label: item.label,
   caption: item.caption,

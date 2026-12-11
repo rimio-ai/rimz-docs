@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import {
   useCallback,
@@ -111,7 +110,10 @@ export function NavMenu({ links }: { links: NavLink[] }) {
 }
 
 export type Slide = {
+  /** The capture at full resolution, opened by the zoom view. */
   src: string;
+  /** The same capture as WebP for the page's column: `<thumbs>-<width>.webp`. */
+  thumbs: string;
   alt: string;
   label: string;
   caption: string;
@@ -120,23 +122,25 @@ export type Slide = {
 };
 
 const ADVANCE_MS = 6500;
+const THUMB_WIDTHS = [1168, 2336];
 
 /**
- * Hero gallery. Advances on its own so the page shows more than one view
- * without demanding a click, but stops for good the moment the reader takes
- * manual control, and never starts under `prefers-reduced-motion`.
+ * The real screenshots. Advances on its own so the page shows more than one
+ * view without demanding a click, but stops for good the moment the reader
+ * takes manual control, and never starts under `prefers-reduced-motion`.
  *
- * Three ways in, none of them shouting: click the half of the capture you want
- * to travel toward, press Left or Right once the gallery has focus, or hit a
- * segment of the hairline switcher underneath. The switcher carries no text —
- * the caption already names the current view, so labels on the bar would say
- * it twice — which is why each segment needs an `aria-label` of its own.
+ * At the page's width a capture's terminal text is a few pixels tall, so a
+ * click on it opens the zoom view: the capture at its own resolution in a
+ * modal dialog that scrolls. Escape closes it and focus returns to the shot.
  */
 export function Gallery({ slides }: { slides: Slide[] }) {
   const [index, setIndex] = useState(0);
   const [engaged, setEngaged] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [zoomed, setZoomed] = useState<Slide | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const reduced = useRef(false);
+  const ids = slides.map((slide) => slide.src);
 
   useEffect(() => {
     reduced.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -148,13 +152,14 @@ export function Gallery({ slides }: { slides: Slide[] }) {
     return () => clearInterval(timer);
   }, [engaged, hovered, slides.length]);
 
-  const go = useCallback(
-    (next: number) => {
-      setEngaged(true);
-      setIndex((next + slides.length) % slides.length);
-    },
-    [slides.length],
-  );
+  useEffect(() => {
+    if (zoomed) dialog.current?.showModal();
+  }, [zoomed]);
+
+  const go = (next: number) => {
+    setEngaged(true);
+    setIndex(next);
+  };
 
   return (
     <div
@@ -165,66 +170,92 @@ export function Gallery({ slides }: { slides: Slide[] }) {
         if (!event.currentTarget.contains(event.relatedTarget)) setHovered(false);
       }}
       onFocus={() => setHovered(true)}
-      onKeyDown={(event) => {
-        if (event.key === 'ArrowRight') go(index + 1);
-        else if (event.key === 'ArrowLeft') go(index - 1);
-        else return;
-        event.preventDefault();
-      }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       role="group"
-      tabIndex={0}
     >
-      {/* Click-to-travel: the half you click is the direction you go, which
-          needs no chrome drawn over the capture and stays true whether there
-          are two views or ten. Keyboard readers get the same two moves from
-          the arrow keys on the group above, so this is not the only route. */}
-      <div
-        className="gallery-viewport"
-        onClick={(event) => {
-          const box = event.currentTarget.getBoundingClientRect();
-          go(event.clientX - box.left < box.width / 2 ? index - 1 : index + 1);
-        }}
-      >
-        <div className="gallery-track" style={{ transform: `translateX(-${index * 100}%)` }}>
+      <div className="gallery-head">
+        <div
+          aria-label="Choose a view"
+          className="tabs"
+          onKeyDown={(event) => onTabKeyDown(event, ids, ids[index], (id) => go(ids.indexOf(id)))}
+          role="tablist"
+        >
           {slides.map((slide, position) => (
-            <div className="gallery-slide" key={slide.src}>
-              <Image
+            <button
+              aria-controls="gallery-panel"
+              aria-selected={position === index}
+              className="tab"
+              id={'gallery-tab-' + position}
+              key={slide.src}
+              onClick={() => go(position)}
+              role="tab"
+              tabIndex={position === index ? 0 : -1}
+              type="button"
+            >
+              {slide.label}
+            </button>
+          ))}
+        </div>
+        <span className="fig-hint hint-hover">Click a view to zoom in</span>
+        <span className="fig-hint hint-touch">Tap a view to zoom in</span>
+      </div>
+
+      <div aria-labelledby={'gallery-tab-' + index} id="gallery-panel" role="tabpanel">
+        <div className="gallery-viewport">
+          {slides.map((slide, position) => (
+            <button
+              aria-label={'Zoom in: ' + slide.label}
+              className="gallery-slide"
+              inert={position !== index}
+              key={slide.src}
+              onClick={() => setZoomed(slide)}
+              type="button"
+            >
+              {/* Static export serves images as they are, so next/image would drop the srcset. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
                 alt={slide.alt}
                 className="shot"
+                decoding="async"
                 height={slide.height}
-                priority={position === 0}
-                src={slide.src}
+                loading="lazy"
+                sizes="(max-width: 1232px) 100vw, 1168px"
+                src={slide.thumbs + '-' + THUMB_WIDTHS[0] + '.webp'}
+                srcSet={THUMB_WIDTHS.map((w) => slide.thumbs + '-' + w + '.webp ' + w + 'w').join(', ')}
                 width={slide.width}
               />
-            </div>
+            </button>
           ))}
         </div>
 
-        {/* Cursor affordance only: these two carry the direction glyphs so the
-            pointer shape flips at the midline. They are decorative and the
-            click is handled above, so they take no role and no tab stop. */}
-        <div aria-hidden="true" className="gallery-half back" />
-        <div aria-hidden="true" className="gallery-half fwd" />
+        <p aria-live="polite" className="shot-cap">
+          {slides[index].caption}
+        </p>
       </div>
 
-      <div className="gallery-bar">
-        {slides.map((slide, position) => (
-          <button
-            aria-current={position === index}
-            aria-label={slide.label}
-            className={position === index ? 'gallery-dash on' : 'gallery-dash'}
-            key={slide.src}
-            onClick={() => go(position)}
-            type="button"
-          />
-        ))}
-      </div>
-
-      <p aria-live="polite" className="shot-cap">
-        {slides[index].caption}
-      </p>
+      <dialog
+        aria-label={zoomed ? zoomed.label + ' at full size' : undefined}
+        className="zoom"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+        onClose={() => setZoomed(null)}
+        ref={dialog}
+      >
+        {zoomed ? (
+          <>
+            <form className="zoom-bar" method="dialog">
+              <span>{zoomed.caption}</span>
+              <button className="copy-btn on-dark" type="submit">
+                close
+              </button>
+            </form>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img alt={zoomed.alt} height={zoomed.height / 2} src={zoomed.src} width={zoomed.width / 2} />
+          </>
+        ) : null}
+      </dialog>
     </div>
   );
 }
