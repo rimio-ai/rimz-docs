@@ -126,7 +126,7 @@ export default function HomePage() {
       </a>
       <header className="nav">
         <div className="nav-inner wrap">
-          <Link aria-label="RimZ home" className="wordmark" href="/">
+          <Link aria-label="RimZ home" className="wordmark" href="/" prefetch={false}>
             RimZ
             <span aria-hidden="true" className="cursor" />
           </Link>
@@ -169,7 +169,7 @@ export default function HomePage() {
                   <a className="btn btn-primary" href="#install">
                     Install RimZ <Chevron />
                   </a>
-                  <Link className="btn btn-ghost" href={docsUrl}>
+                  <Link className="btn btn-ghost" href={docsUrl} prefetch={false}>
                     Read the docs <Chevron />
                   </Link>
                 </div>
@@ -183,7 +183,7 @@ export default function HomePage() {
                   <li>
                     With your consent, it adds reporting hooks to your agents’ configs, beside your own;{' '}
                     <code>rimz hooks uninstall</code> removes them.{' '}
-                    <Link href={securityUrl}>
+                    <Link href={securityUrl} prefetch={false}>
                       What RimZ touches <Chevron />
                     </Link>
                   </li>
@@ -220,7 +220,7 @@ export default function HomePage() {
           <p className="agents-sub">
             Works with the agent CLIs you already use, unmodified. Claude Code and Codex are fully supported; the
             dimmer ones are alpha or experimental.{' '}
-            <Link href={agentSupportUrl}>
+            <Link href={agentSupportUrl} prefetch={false}>
               Per-agent detail <Chevron />
             </Link>
           </p>
@@ -241,7 +241,7 @@ export default function HomePage() {
                   <h3>{cap.title}</h3>
                   <p>{cap.body}</p>
                   <div className="cap-links">
-                    <Link className="more" href={withBasePath(cap.href)}>
+                    <Link className="more" href={withBasePath(cap.href)} prefetch={false}>
                       Learn more <Chevron />
                     </Link>
                     {cap.scene ? (
@@ -289,7 +289,7 @@ export default function HomePage() {
               <InstallTabs methods={installMethods} />
               <p className="start-next">
                 Then run <code>rimz</code> in your project and start agents the way you already do.{' '}
-                <Link href={quickstartUrl}>
+                <Link href={quickstartUrl} prefetch={false}>
                   Quickstart <Chevron />
                 </Link>
               </p>
@@ -323,9 +323,9 @@ export default function HomePage() {
           </div>
           <div className="foot-col">
             <h4>Docs</h4>
-            <Link href={quickstartUrl}>Quickstart</Link>
-            <Link href={docsUrl}>Guide</Link>
-            <Link href={agentSupportUrl}>Agent support</Link>
+            <Link href={quickstartUrl} prefetch={false}>Quickstart</Link>
+            <Link href={docsUrl} prefetch={false}>Guide</Link>
+            <Link href={agentSupportUrl} prefetch={false}>Agent support</Link>
           </div>
           <div className="foot-col">
             <h4>Project</h4>
