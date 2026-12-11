@@ -13,7 +13,7 @@ import {
   withBasePath,
 } from '@/lib/shared';
 import { latestRelease } from '@/lib/versions';
-import { Gallery, InstallTabs, SceneTabs } from '@/components/landing/interactive';
+import { Gallery, InstallTabs, NavMenu, SceneTabs } from '@/components/landing/interactive';
 import { Showcase } from '@/components/landing/showcase/showcase';
 import { DotField } from '@/components/landing/dot-field';
 import { agentMarks } from '@/components/landing/agent-logos';
@@ -120,18 +120,23 @@ export default function HomePage() {
     <div className={'landing ' + sans.variable + ' ' + mono.variable + ' ' + nerd.variable}>
       <JsonLd data={websiteJsonLd} />
 
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
       <header className="nav">
         <div className="nav-inner wrap">
           <Link aria-label="RimZ home" className="wordmark" href="/">
             RimZ
             <span aria-hidden="true" className="cursor" />
           </Link>
-          <nav aria-label="Primary" className="nav-links">
-            <Link href={quickstartUrl}>Quickstart</Link>
-            <Link href={docsUrl}>Docs</Link>
-            <Link href={agentSupportUrl}>Agents</Link>
-            <a href={productGitHubUrl}>GitHub</a>
-          </nav>
+          <NavMenu
+            links={[
+              { href: quickstartUrl, label: 'Quickstart' },
+              { href: docsUrl, label: 'Docs' },
+              { href: agentSupportUrl, label: 'Agents' },
+              { href: productGitHubUrl, label: 'GitHub', external: true },
+            ]}
+          />
           <div className="nav-cta">
             <a className="btn btn-primary btn-sm" href="#install">
               Install <Chevron />
@@ -140,7 +145,7 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main>
+      <main id="main">
         {/* ---------- hero ---------- */}
         <section className="hero" id="top">
           <div className="wrap hero-inner">

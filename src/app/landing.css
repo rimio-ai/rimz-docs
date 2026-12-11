@@ -304,10 +304,27 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(7, 8, 10, 0.9);
-  backdrop-filter: saturate(140%) blur(14px);
-  -webkit-backdrop-filter: saturate(140%) blur(14px);
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
+}
+
+.landing .skip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--accent);
+  color: #120c03;
+  font-weight: 500;
+  transform: translateY(-200%);
+}
+
+.landing .skip:focus-visible {
+  transform: none;
 }
 
 /* A link to a section lands below the sticky nav. */
@@ -339,9 +356,72 @@
   margin-left: auto;
 }
 
+.landing .nav-menu {
+  display: none;
+}
+
+/* Below 640 px the links move into a panel under the header, kept in layout
+   but invisible while closed so it can fade in. */
 @media (max-width: 640px) {
+  .landing .nav-inner {
+    gap: 12px;
+  }
+
+  .landing .nav-menu {
+    display: inline-flex;
+    align-items: center;
+    margin-left: auto;
+    min-height: 44px;
+    padding: 0 14px;
+    font: inherit;
+    color: var(--ink);
+    background: var(--bg-chip);
+    border: 1px solid var(--line);
+    cursor: pointer;
+  }
+
+  .landing .nav-menu[aria-expanded="true"] {
+    border-color: var(--line-strong);
+  }
+
+  .landing .nav-cta {
+    margin-left: 0;
+  }
+
   .landing .nav-links {
-    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    gap: 0;
+    padding: 8px var(--gutter) 16px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-6px);
+    transition:
+      opacity 140ms ease,
+      transform 140ms ease,
+      visibility 0s 140ms;
+  }
+
+  .landing .nav-links[data-open] {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 140ms ease,
+      transform 140ms ease;
+  }
+
+  .landing .nav-links a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 15px;
+    color: var(--ink);
   }
 }
 

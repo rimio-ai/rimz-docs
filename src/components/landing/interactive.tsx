@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import {
   useCallback,
   useEffect,
@@ -48,6 +49,65 @@ export function onTabKeyDown(
   event.preventDefault();
   setActive(ids[next]);
   event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+}
+
+export type NavLink = { href: string; label: string; external?: boolean };
+
+/**
+ * The primary nav: inline links on wide screens and, below 640 px, a Menu
+ * button that discloses them in a panel under the header. Escape closes the
+ * panel and hands focus back to the button; following a link closes it.
+ */
+export function NavMenu({ links }: { links: NavLink[] }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  return (
+    <>
+      <button
+        aria-controls="site-nav"
+        aria-expanded={open}
+        className="nav-menu"
+        onClick={() => setOpen(!open)}
+        ref={button}
+        type="button"
+      >
+        Menu
+      </button>
+      <nav
+        aria-label="Primary"
+        className="nav-links"
+        data-open={open ? '' : undefined}
+        id="site-nav"
+        onClick={(event) => {
+          if ((event.target as Element).closest('a')) setOpen(false);
+        }}
+      >
+        {links.map((link) =>
+          link.external ? (
+            <a href={link.href} key={link.href}>
+              {link.label}
+            </a>
+          ) : (
+            <Link href={link.href} key={link.href}>
+              {link.label}
+            </Link>
+          ),
+        )}
+      </nav>
+    </>
+  );
 }
 
 export type Slide = {
