@@ -1119,6 +1119,19 @@ body:has(.landing) {
   height: auto;
 }
 
+/* A phone opens the capture fitted to its width; pinch zooms in from there. */
+@media (max-width: 760px) {
+  .landing .zoom[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .landing .zoom img {
+    width: 100%;
+    margin: auto 0;
+  }
+}
+
 .landing .shot-cap {
   margin: 6px 0 0;
   font-size: 14px;
