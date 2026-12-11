@@ -307,7 +307,7 @@ export function SceneTabs({ scenes }: { scenes: Scene[] }) {
       >
         {scenes.map((item) => (
           <button
-            aria-controls={`scene-panel-${item.id}`}
+            aria-controls="scene-panel"
             aria-selected={item.id === scene.id}
             className="tab"
             id={`scene-tab-${item.id}`}
@@ -323,7 +323,7 @@ export function SceneTabs({ scenes }: { scenes: Scene[] }) {
       </div>
       <div
         aria-labelledby={`scene-tab-${scene.id}`}
-        id={`scene-panel-${scene.id}`}
+        id="scene-panel"
         role="tabpanel"
       >
         <p className="lede">{scene.lede}</p>
