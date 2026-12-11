@@ -31,21 +31,16 @@
   --accent: #ffb454;
   --accent-deep: #f29a2e;
   --accent-wash: rgba(255, 180, 84, 0.16);
-  --cool: #6e96ff;
 
-  /* The room palette, from the sidebar's default theme. */
+  /* The page's terminal panels, in the sidebar's default theme (TokyoNight). */
   --t-bg: #16161e;
   --t-bg2: #1a1b26;
   --t-fg: #c0caf5;
   /* TokyoNight's comment tone, lifted to 4.5:1 for text outside the room. */
   --t-dim: #8089b3;
-  --t-orange: #ff9e64;
-  --t-claude: #e0835c;
   --t-cyan: #7dcfff;
   --t-green: #9ece6a;
-  --t-red: #f7768e;
   --t-yellow: #e0af68;
-  --t-violet: #bb9af7;
   --t-blue: #7aa2f7;
 
   --font-sans:
@@ -104,7 +99,6 @@
 /* JetBrains Mono ligates "--" into a dash; commands must read literally. */
 .landing code,
 .landing pre,
-.landing .room,
 .landing .term,
 .landing .wordmark {
   font-variant-ligatures: none;
