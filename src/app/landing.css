@@ -600,17 +600,22 @@
 /* Scene tabs: a sliding pill whose underline fills as autoplay plays its scene. */
 .landing .sc-head { gap: 16px 24px; flex-wrap: wrap; }
 
-.landing .sc-tabs {
+/* One treatment for every tablist on the page: a rounded track with the
+   selected tab filled in ink. */
+.landing .sc-tabs,
+.landing .tabs {
   position: relative;
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 2px;
   padding: 3px;
   background: var(--bg-raise);
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 20px;
 }
 
-.landing .sc-tab {
+.landing .sc-tab,
+.landing .tab {
   position: relative;
   z-index: 1;
   padding: 5px 14px;
@@ -620,17 +625,21 @@
   border: 0;
   border-radius: 999px;
   cursor: pointer;
-  transition: color 150ms ease;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
 }
 
-.landing .sc-tab:hover { color: var(--ink); }
-.landing .sc-tab[aria-selected="true"] { color: var(--bg); }
-.landing .sc-tabs:not([data-pill]) .sc-tab[aria-selected="true"] { background: var(--ink); }
+.landing .sc-tab:hover,
+.landing .tab:hover { color: var(--ink); }
+.landing .sc-tab[aria-selected="true"],
+.landing .tab[aria-selected="true"] { color: var(--bg); }
+.landing .sc-tabs:not([data-pill]) .sc-tab[aria-selected="true"],
+.landing .tab[aria-selected="true"] { background: var(--ink); }
 
 .landing .sc-pill {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
+  top: 0;
   left: 0;
   background: var(--ink);
   border-radius: 999px;
@@ -738,8 +747,8 @@
   .landing .sc-fig { width: auto; }
   .landing .sc-head,
   .landing .sc-caps { padding: 0 var(--gutter); }
-  .landing .sc-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .landing .sc-tab { min-height: 44px; white-space: nowrap; }
+  .landing .sc-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+  .landing .sc-tab { min-height: 44px; padding: 5px 8px; white-space: nowrap; }
   .landing .sc-room { --cols: 54; --rows: 104; border-width: 1px 0; border-radius: 0; }
 }
 
@@ -1061,35 +1070,8 @@
 
 /* ---- tabs (everyday moves) ---- */
 .landing .tabs {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px;
-  background: var(--bg-raise);
-  border: 1px solid var(--line);
   margin-bottom: 28px;
-}
-
-.landing .tab {
-  font-family: var(--font-sans);
   font-size: 14px;
-  background: transparent;
-  border: 0;
-  padding: 8px 14px;
-  cursor: pointer;
-  color: var(--body);
-  transition:
-    color 140ms ease,
-    background-color 140ms ease;
-}
-
-.landing .tab:hover {
-  color: var(--ink);
-}
-
-.landing .tab[aria-selected="true"] {
-  background: var(--ink);
-  color: var(--bg);
 }
 
 .landing [role="tabpanel"] .lede {

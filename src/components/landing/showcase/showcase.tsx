@@ -106,7 +106,7 @@ export function Showcase() {
   const [play, dispatch] = useReducer(advance, { index: 0, t: SCENES[0].keyFrameMs, auto: true, started: false, run: 0 });
   const [pick, setPick] = useState<{ id: string; at: number; run: number } | null>(null);
   const [providerPick, setProviderPick] = useState<{ kind: Kind; from?: Kind; at: number; run: number } | null>(null);
-  const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
+  const [pill, setPill] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const [roving, setRoving] = useState<string | null>(null);
 
   useEffect(() => {
@@ -115,14 +115,12 @@ export function Showcase() {
     return () => clearInterval(timer);
   }, [running]);
 
-  // The selected pill slides to its tab, and a strip too narrow for every tab scrolls to it; a resize re-measures.
+  // The selected pill slides to its tab, in a row or, on phones, a grid of two rows; a resize re-measures.
   useLayoutEffect(() => {
     const list = listRef.current!;
     const observer = new ResizeObserver(() => {
       const tab = list.querySelectorAll<HTMLElement>('[role="tab"]')[play.index];
-      setPill({ left: tab.offsetLeft, width: tab.offsetWidth });
-      if (tab.offsetLeft < list.scrollLeft || tab.offsetLeft + tab.offsetWidth > list.scrollLeft + list.clientWidth)
-        list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2;
+      setPill({ left: tab.offsetLeft, top: tab.offsetTop, width: tab.offsetWidth, height: tab.offsetHeight });
     });
     observer.observe(list);
     return () => observer.disconnect();
@@ -231,7 +229,14 @@ export function Showcase() {
               <span
                 aria-hidden="true"
                 className="sc-pill"
-                style={{ width: pill.width, transform: 'translateX(' + pill.left + 'px)', '--p': progress } as React.CSSProperties}
+                style={
+                  {
+                    width: pill.width,
+                    height: pill.height,
+                    transform: 'translate(' + pill.left + 'px, ' + pill.top + 'px)',
+                    '--p': progress,
+                  } as React.CSSProperties
+                }
               />
             )}
             {SCENES.map((s, i) => (
