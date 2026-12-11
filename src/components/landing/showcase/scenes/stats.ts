@@ -6,10 +6,11 @@ import { MONTH, WEEK } from './harbor.ts';
 import { card, pane, tween } from './script.ts';
 import { teams } from './teams.ts';
 
-// Scene 6, Stats: the room's dashboard tab holds `rimz stats` at 14:20 while
-// the Teams crew rests, and the range rail steps from Today to 52 weeks. The
-// history is generated: five months since the room's first session, shaped by
-// weekday and hour, scaled so 7 days and 30 days are the sidebar's W: and M:.
+// Scene 6, Stats: the room's dashboard tab holds `rimz stats --refresh` at
+// 14:20 while the Teams crew rests, and the range rail steps from Today to 52
+// weeks. The history is generated: five months since the room's first session,
+// shaped by weekday and hour, scaled so 7 days and 30 days are the sidebar's W:
+// and M:.
 
 const MIN = 60;
 const HOUR = 3600;
@@ -164,9 +165,9 @@ function initial(): World {
 export const stats: Scene<World> = {
   id: 'stats',
   label: 'Stats',
-  caption: 'rimz stats in the dashboard tab: spend by model, provider, team, agent and subagent, with each model’s cache hits and speed and a year of token activity.',
+  caption: 'rimz stats --refresh in the dashboard tab: spend by model, provider, team, agent and subagent, with each model’s cache hits and speed and a year of token activity.',
   summary:
-    'A RimZ room’s dashboard tab holds rimz stats: a year of token activity, then spend stacked by model as the range steps from today by the hour, with yesterday ghosted and a projection to midnight, to 7 days, 30 days and 52 weeks with a forecast and a dashed average. Opus 5.5, Astra 6, Fable 5.2, Neon 4 and Sol 6.2 list their cache hits and tokens per second, beside spend by team, by provider (Claude, Codex, Antigravity and Pi), by agent and by subagent.',
+    'A RimZ room’s dashboard tab holds rimz stats --refresh: a year of token activity, then spend stacked by model as the range steps from today by the hour, with yesterday ghosted and a projection to midnight, to 7 days, 30 days and 52 weeks with a forecast and a dashed average. Opus 5.5, Astra 6, Fable 5.2, Neon 4 and Sol 6.2 list their cache hits and tokens per second, beside spend by team, by provider (Claude, Codex, Antigravity and Pi), by agent and by subagent.',
   durationMs: 18_000,
   keyFrameMs: 6_000,
   initial: initial(),
