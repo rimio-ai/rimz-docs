@@ -1,4 +1,4 @@
-import { blank, cells, clip, fit, rowWidth, seg, type Row, type Segment } from './cells.ts';
+import { blank, cells, clip, fit, rowWidth, seg, wrap, type Row, type Segment } from './cells.ts';
 import { blend, brand, chromaticDistance, tone, type Kind } from './palette.ts';
 
 // The held `rimz stats` dashboard, the pane of a room's dashboard tab
@@ -278,18 +278,35 @@ function spendRow(row: Item, c: Columns, marker: string, fg: string, nameFg: str
 const hitCell = (r: Item): Row =>
   r.hit === undefined ? [seg('–')] : [seg(r.hit + '%', r.other ? {} : { fg: r.hit >= 90 ? tone.good : r.hit >= 70 ? tone.warn : tone.alarm })];
 
+/** A metric column: its header, its cell in a row, and its width, padding included. */
+type Metric = [head: string, cell: (r: Item) => Row, width: number];
+
+/**
+ * dashboard.rs::Dashboard::model_lines. Below its 63 columns RimZ clips the
+ * table's right edge; here the metric columns give up padding, then the
+ * rightmost columns go whole, so no figure is cut.
+ */
 function modelLines(rows: Item[], total: number, width: number, tones: Map<string, string>): Row[] {
   if (!rows.length) return [];
   const rate = rows.some((r) => !r.other && r.rate !== undefined);
   const c = fixed(rows, Math.min(48, Math.max(0, width - (rate ? 63 : 51))));
-  const head = [...padTo([seg('Models', TITLE)], prefixWidth(c) + 5), ...padLeft([seg('HIT')], 13), ...(rate ? padLeft([seg('TOK/S')], 12) : []), ...padLeft([seg('TOKENS')], 8)];
+  const speed = (r: Item): Row => [seg(r.other || r.rate === undefined ? '–' : String(r.rate))];
+  const tokens = (r: Item): Row => units(fmtTokens(r.tokens));
+  let metrics: Metric[] = [['HIT', hitCell, 13], ...(rate ? [['TOK/S', speed, 12] satisfies Metric] : []), ['TOKENS', tokens, 8]];
+  const least = ([head, cell]: Metric) => Math.max(cells(head), ...rows.map((r) => rowWidth(cell(r)))) + 2;
+  const room = width - prefixWidth(c) - 5;
+  while (sum(metrics.map(least)) > room) metrics = metrics.slice(0, -1);
+  const widths = metrics.map(([, , w]) => w);
+  while (sum(widths) > room) {
+    const slack = widths.map((w, i) => w - least(metrics[i]));
+    widths[slack.indexOf(Math.max(...slack))]--;
+  }
+  const head = [...padTo([seg('Models', TITLE)], prefixWidth(c) + 5), ...metrics.flatMap(([name], i) => padLeft([seg(name)], widths[i]))];
   return [
     head,
     ...rows.map((r) => {
       const fg = tones.get(r.name) ?? tone.muted;
-      const speed = r.other || r.rate === undefined ? '–' : String(r.rate);
-      const tail = [...padLeft(hitCell(r), 13), ...(rate ? padLeft([seg(speed)], 12) : []), ...padLeft(units(fmtTokens(r.tokens)), 8)];
-      return spendRow(r, c, '█', fg, fg, total, tail);
+      return spendRow(r, c, '█', fg, fg, total, metrics.flatMap(([, cell], i) => padLeft(cell(r), widths[i])));
     }),
   ];
 }
@@ -378,7 +395,7 @@ function heatmap(s: Stats, width: number): Row[] {
 
   const key: Row = [seg('  Less ', { fg: tone.muted }), ...[...RAMP].flatMap((g, i) => [seg(g, { fg: i ? heat(i / 4) : tone.faint }), blank(1)]), seg('More', { fg: tone.muted })];
   const at40 = Math.min(40, Math.max(0, width - cells(summary)));
-  const keyRows: Row[] = rowWidth(key) + 2 <= at40 ? [[...padTo(key, at40), seg(summary, { fg: tone.muted })]] : [key, [seg(summary, { fg: tone.muted })]];
+  const keyRows: Row[] = rowWidth(key) + 2 <= at40 ? [[...padTo(key, at40), seg(summary, { fg: tone.muted })]] : [key, ...wrap(summary, width).map((line) => [seg(line, { fg: tone.muted })])];
   return [[seg('Token activity', TITLE)], [seg('       ' + label.join('').trimEnd(), { fg: tone.muted })], ...rows, ...keyRows];
 }
 
@@ -440,9 +457,14 @@ function chart(s: Stats, range: number, spend: number[][], shown: number, width:
       ? ''
       : trend(s, SPANS[range]);
   if (hourly && cells(left) + 2 + cells(right) > width) right = right.slice(right.indexOf(' · ') + 3);
+  // Where RimZ would clip the title mid-word, whole clauses go: the title's, then the comparison's.
+  let title = left;
+  const over = () => cells(title) + 2 + cells(right) > width;
+  while (over() && title.includes(' · ')) title = title.slice(0, title.lastIndexOf(' · '));
+  while (over() && right.includes(' · ')) right = right.slice(right.indexOf(' · ') + 3);
   const [before, after] = right.split('█');
   const rightRow: Row = after === undefined ? [seg(before, { fg: tone.muted })] : [seg(before, { fg: tone.muted }), seg('█', { fg: comparison }), seg(after, { fg: tone.muted })];
-  const lines: Row[] = [[...padTo(clip([seg(left, TITLE)], width - cells(right) - 2), width - cells(right)), ...rightRow]];
+  const lines: Row[] = [[...padTo([seg(title, TITLE)], width - cells(right)), ...rightRow]];
   if (titleBlank) lines.push([]);
 
   const top = named.map((name) => s.models.findIndex((m) => m.name === name));
@@ -498,6 +520,21 @@ function pair(left: Row[], right: Row[], split?: [number, number]): Row[] {
   return Array.from({ length: Math.max(left.length, right.length) }, (_, i) => [...padTo(clip(left[i] ?? [], split[0]), split[0] + PAIR_GAP), ...clip(right[i] ?? [], split[1])]);
 }
 
+/**
+ * The range rail. Where dashboard.rs's compact rail would still overrun the
+ * pane, the separators tighten, then whole tabs wrap to a second row.
+ */
+function rail(tabs: Segment[], width: number): Row[] {
+  const sep = seg(rowWidth(tabs) + 5 * (tabs.length - 1) <= width ? '  ·  ' : ' · ', { fg: tone.muted });
+  const rows: Row[] = [[]];
+  for (const tab of tabs) {
+    const row = rows[rows.length - 1];
+    if (row.length && rowWidth(row) + rowWidth([sep, tab]) > width) rows.push([tab]);
+    else row.push(...(row.length ? [sep, tab] : [tab]));
+  }
+  return rows;
+}
+
 /** What a frame draws from, whichever range and fit step. */
 type View = { heat: Row[]; tones: Map<string, string>; figs: Figures[] };
 
@@ -524,12 +561,7 @@ function lines(s: Stats, range: number, width: number, f: Fit, view: View, shown
   const totals = figs.map((x) => x.total);
   const labels = TABS.map((tab, r) => tab + ' ' + usd(totals[r]));
   const full = sum(labels.map(cells)) + 19;
-  section([
-    TABS.flatMap((tab, r) => [
-      ...(r ? [seg('  ·  ', { fg: tone.muted })] : []),
-      r === range ? seg('[ ' + labels[r] + ' ]', { fg: tone.accent, bold: true }) : seg(full > width ? tab : labels[r], { fg: tone.body }),
-    ]),
-  ]);
+  section(rail(TABS.map((tab, r) => (r === range ? seg('[ ' + labels[r] + ' ]', { fg: tone.accent, bold: true }) : seg(full > width ? tab : labels[r], { fg: tone.body }))), width));
 
   const models = fold(fig.models, f.models);
   section(chart(s, range, fig.bars, shown, width, f.plot, f.blank, models.filter((m) => !m.other).map((m) => m.name), tones));
@@ -596,21 +628,26 @@ function fitted(s: Stats, w: number, height: number): { step: Fit; tallest: numb
  */
 let kept: { key: string; fit: ReturnType<typeof fitted> } | undefined;
 
-/** The dashboard centred in the pane at up to 113 columns, and by its tallest range's height. */
-export function composeStatsPane(pane: StatsPane, width: number, height: number): Row[] {
+/** The dashboard's rows at up to 113 columns, before the pane centres them; the key hint survives a cut. */
+export function statsFrame(pane: StatsPane, width: number, height: number): Row[] {
   const s = pane.stats;
   const w = Math.min(width, MAX_WIDTH);
   const key = w + 'x' + height + JSON.stringify(s);
   if (kept?.key !== key) kept = { key, fit: fitted(s, w, height) };
-  const { step, tallest, view } = kept.fit;
-  let out = lines(s, pane.range, w, step, view, pane.shown ?? 24);
-  if (out.length > height) {
-    const hint = out[out.length - 1];
-    out = out.slice(0, height - 1);
-    while (out.length && !out[out.length - 1].length) out.pop();
-    out.push(hint);
-  }
-  const top = Math.floor((height - tallest) / 2);
+  const { step, view } = kept.fit;
+  const out = lines(s, pane.range, w, step, view, pane.shown ?? 24);
+  if (out.length <= height) return out;
+  const hint = out[out.length - 1];
+  const head = out.slice(0, height - 1);
+  while (head.length && !head[head.length - 1].length) head.pop();
+  return [...head, hint];
+}
+
+/** The dashboard centred in the pane at up to 113 columns, and by its tallest range's height. */
+export function composeStatsPane(pane: StatsPane, width: number, height: number): Row[] {
+  const w = Math.min(width, MAX_WIDTH);
+  const out = statsFrame(pane, width, height);
+  const top = Math.floor((height - kept!.fit.tallest) / 2);
   const margin = blank(Math.floor((width - w) / 2));
   return Array.from({ length: height }, (_, i) => {
     const row = out[i - top];
