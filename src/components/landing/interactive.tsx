@@ -385,7 +385,7 @@ function renderCommand({ command, emphasis }: InstallMethod) {
   return (
     <>
       {command.slice(0, at)}
-      <span className="em">{emphasis}</span>
+      <b className="em">{emphasis}</b>
       {command.slice(at + emphasis.length)}
     </>
   );

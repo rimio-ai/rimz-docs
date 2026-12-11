@@ -1308,8 +1308,9 @@
   font-size: 13px;
   line-height: 1.7;
   color: var(--t-dim);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  white-space: pre;
+  overflow-x: auto;
+  scrollbar-width: thin;
   visibility: hidden;
 }
 
@@ -1323,6 +1324,7 @@
 }
 
 .landing .install-cmd .em {
+  font-weight: inherit;
   color: var(--t-fg);
 }
 
