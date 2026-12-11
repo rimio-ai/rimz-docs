@@ -240,10 +240,31 @@ function lineRows(line: ShellLine, width: number): Row[] {
   }
 }
 
+/** A row wider than the pane carries on in the next row, as tmux reflows a shell's output when its pane narrows. */
+function reflow(row: Row, width: number): Row[] {
+  const rows: Row[] = [[]];
+  let left = width;
+  for (const s of row) {
+    let text = '';
+    for (const ch of s.text) {
+      if (cells(ch) > left) {
+        if (text) rows.at(-1)!.push({ ...s, text });
+        rows.push([]);
+        text = '';
+        left = width;
+      }
+      text += ch;
+      left -= cells(ch);
+    }
+    if (text) rows.at(-1)!.push({ ...s, text });
+  }
+  return rows;
+}
+
 /** The pane's rows: output from the top, then a fresh prompt unless a command still runs; the oldest rows scroll off. */
 export function composeShellPane(pane: ShellPane, width: number, height: number): Row[] {
   const running = pane.lines.at(-1)?.kind === 'command';
-  const rows = [...pane.lines.flatMap((l) => lineRows(l, width)), ...(running ? [] : [[muted('$'), blank(1)]])];
+  const rows = [...pane.lines.flatMap((l) => lineRows(l, width)).flatMap((r) => reflow(r, width)), ...(running ? [] : [[muted('$'), blank(1)]])];
   const shown = rows.slice(Math.max(0, rows.length - height));
   return [...shown, ...Array.from({ length: height - shown.length }, (): Row => [])].map((r) => fit(r, width));
 }

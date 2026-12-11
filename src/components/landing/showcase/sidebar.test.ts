@@ -539,6 +539,13 @@ test('Limits: the shell shows the redeem in rimz stats --assists and every login
   ]);
 });
 
+test('Limits: a shell line wider than its pane wraps onto the next row, as tmux reflows it', () => {
+  const w = worldAt(limits, limits.keyFrameMs);
+  const rows = composePane(windowRects(w, 'shell').panes.shell, 50, 200, { tick: 0, active: false }).map(text);
+  const at = rows.findIndex((l) => l.startsWith('Claude · v2.1.341 · '));
+  assert.equal(rows[at] + rows[at + 1].trimEnd(), 'Claude · v2.1.341 · $1,765.71 spent in 7d (shared by default, work)');
+});
+
 const statsAt = (t: number) => {
   const w = worldAt(stats, t);
   const { rows } = composeRoom(w, { t, selection: w.selection });
