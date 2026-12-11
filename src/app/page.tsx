@@ -240,16 +240,16 @@ export default function HomePage() {
                 <div className="cap-text">
                   <h3>{cap.title}</h3>
                   <p>{cap.body}</p>
-                  <div className="cap-links">
-                    <Link className="more" href={withBasePath(cap.href)} prefetch={false}>
-                      Learn more <Chevron />
-                    </Link>
-                    {cap.scene ? (
-                      <a className="more" href={'#showcase-' + cap.scene}>
-                        See it <Chevron />
-                      </a>
-                    ) : null}
-                  </div>
+                </div>
+                <div className="cap-links">
+                  <Link className="more" href={withBasePath(cap.href)} prefetch={false}>
+                    Learn more <Chevron />
+                  </Link>
+                  {cap.scene ? (
+                    <a className="more" href={'#showcase-' + cap.scene}>
+                      See it <Chevron />
+                    </a>
+                  ) : null}
                 </div>
               </li>
             ))}
