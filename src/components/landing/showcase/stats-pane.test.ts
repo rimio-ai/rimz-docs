@@ -26,3 +26,11 @@ test('every range of the stats dashboard fits its pane whole, from 46 columns to
     }
   }
 });
+
+test('a narrow dashboard keeps the year heatmap while its rows allow', () => {
+  // dashboard.rs::LADDER drops it only after the plot shrinks and the wordmark folds to one line.
+  const pane = worldAt(stats, 6_000).windows[0].panes.dashboard as StatsPane;
+  for (const [width, height] of [[49, 52], [53, 52], [65, 51]]) {
+    assert.ok(statsFrame(pane, width, height).map(text).some((row) => row.includes('Token activity')), `${width}x${height}`);
+  }
+});
