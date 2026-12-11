@@ -59,19 +59,19 @@ function child(name: string, text: string): Segment[] {
   return [seg(verb, { fg: c.link }), seg(' ' + rest.join(' '), { fg: c.text })];
 }
 
+/** diff_render.rs::render_wrapped_diff_line: a line too wide breaks by character, its sign on the first row only. */
 function diffRows(lines: DiffLine[], width: number): Row[] {
   const digits = String(Math.max(...lines.map((l) => l.line))).length;
-  return lines.map((l) => {
+  const span = Math.max(1, width - 4 - digits - 2);
+  return lines.flatMap((l) => {
     const bg = l.sign === '+' ? c.addedBg : l.sign === '-' ? c.removedBg : undefined;
-    return clip(
-      [
-        seg('    ', { bg }),
-        dim(String(l.line).padStart(digits) + ' ', { bg }),
-        seg(l.sign, { fg: l.sign === '+' ? c.ok : c.removed, bg }),
-        seg(l.text, { fg: c.arg, bg }),
-      ],
-      width,
-    );
+    const chunks = l.text.match(new RegExp('.{1,' + span + '}', 'gu')) ?? [''];
+    return chunks.map((chunk, i) => [
+      seg('    ', { bg }),
+      i ? dim(' '.repeat(digits + 2), { bg }) : dim(String(l.line).padStart(digits) + ' ', { bg }),
+      ...(i ? [] : [seg(l.sign, { fg: l.sign === '+' ? c.ok : c.removed, bg })]),
+      seg(chunk, { fg: c.arg, bg }),
+    ]);
   });
 }
 

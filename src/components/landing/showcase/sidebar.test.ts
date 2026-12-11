@@ -389,6 +389,19 @@ test('the four CLIs message each other through RimZ', () => {
   assert.match(at(16_000), /From: @reviewer/);
 });
 
+test('a Codex diff line wider than a phone’s pane wraps by character under its gutter, as Codex does', () => {
+  const w = worldAt(teams, teams.durationMs);
+  const coder = w.windows.flatMap((win) => Object.values(win.panes)).find((p) => 'lines' in p && p.lines.some((l) => 'diff' in l && l.diff))!;
+  const lines = composePane(coder, 53, 300, { tick: 0, active: false }).map(text);
+  const at = lines.findIndex((l) => l.startsWith('    19 +'));
+  const context = lines.findIndex((l) => l.startsWith('    18 '));
+  // diff_render.rs::render_wrapped_diff_line: the sign on the first row only, then the gutter's width plus two in blanks.
+  assert.equal(lines[at], '    19 +  return sum(lines.map((l) => round(l.cents *');
+  assert.equal(lines[at + 1], '         rate)));'.padEnd(53));
+  assert.equal(lines[context], '    18  export function taxFor(lines: Line[], rate: n');
+  assert.equal(lines[context + 1].trimEnd(), '        umber) {');
+});
+
 const flowAt = (t: number) => {
   const w = worldAt(workflows, t);
   const { rows, hits } = composeRoom(w, { t, selection: w.selection });
