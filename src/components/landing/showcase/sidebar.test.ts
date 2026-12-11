@@ -145,6 +145,34 @@ test('a native compaction joins the stats row once a fresh reading lands; a cach
   assert.ok(card(w, 'docs').some((l) => l.includes(G.timer + ' cache expires in 42s')));
 });
 
+test('? for help floats RimZ’s key and glyph legend bottom-right over the cards, just above the dashboard', () => {
+  const w = worldAt(livingCards, livingCards.keyFrameMs);
+  const opts = { height: ROOM_ROWS - 1, selection: w.selection, tick: 0 };
+  const closed = composeSidebar(w, opts);
+  const shut = closed.rows.map(text);
+  const { left, top: at, width } = closed.hits.help;
+  assert.equal([...shut[at]].slice(left, left + width).join(''), '? for help', 'the hit sits on the footer');
+  const open = composeSidebar(w, { ...opts, help: true });
+  const lines = open.rows.map(text);
+  const top = lines.findIndex((l) => l.includes('╭ help '));
+  assert.deepEqual(open.hits.legend, { top, left: SIDEBAR_COLS - 45, width: 45, height: 28 }, 'the legend hit covers the box');
+  const box = lines.slice(top, top + 28).map((l) => [...l].slice(SIDEBAR_COLS - 45).join(''));
+  assert.match(box[0], /^╭ help ─{37}╮$/);
+  assert.match(box[1], /^│ keys {38}│$/);
+  assert.match(box[2], /^│ {3}\/ {4}search {9}. Esc {3}clear {7}│$/u);
+  assert.match(box[3], /^│ . j\/k {2}cards\/entries {2}. J\/K {3}worktrees {3}│$/u);
+  assert.match(box[17], /^│ filter {36}│$/);
+  assert.match(box[21], /^│ . fz {3}sleeping {7}. fn {4}needs you {3}│$/u);
+  assert.match(box[24], /^│ . alt p sidebar {27}│$/u);
+  assert.match(box[26], /^│ ⚠ notices {3}rimz doctor {19}│$/);
+  assert.match(box[27], /^╰─{12} any key to close ─{13}╯$/);
+  assert.equal(lines[top + 29], RAIL_CLAUDE, 'the provider rail opens right under it');
+  lines.forEach((l, i) => {
+    if (i < top || i >= top + 28) assert.equal(l, shut[i], `row ${i} is untouched`);
+    else assert.equal([...l].slice(0, SIDEBAR_COLS - 45).join(''), [...shut[i]].slice(0, SIDEBAR_COLS - 45).join(''), `row ${i} keeps the cards on its left`);
+  });
+});
+
 test('each visible card is clickable and owns its own rows', () => {
   const { rows, hits } = sidebarAt(livingCards.keyFrameMs);
   assert.deepEqual(hits.cards.map((h) => h.id), ['atlas', 'scout', 'docs', 'notes', 'shim']);

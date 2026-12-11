@@ -33,6 +33,17 @@ export const G = {
   autoCredit: '\u{f006a}',
   reset: '\u{f0450}',
   due: '\u{f10da}',
+  keysMove: '\u{f07d}',
+  keysFocus: '\u{f05b}',
+  keysInbox: '\u{f01c}',
+  keysRead: '\u{f0e0}',
+  keysUnread: '\u{f111}',
+  keysAll: '\u{f03a}',
+  keysAccounts: '\u{f07e}',
+  keysReload: '\u{f021}',
+  keysDismiss: '\u{f00d}',
+  keysSidebar: '\u{f0db}',
+  alert: '⚠',
 } as const;
 
 /** Quiet-age faces, one per eighth of an hour (labels/glyphs.rs::hour_age_glyph). */

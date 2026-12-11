@@ -12,7 +12,7 @@ import { mixedCrew } from './scenes/mixed-crew.ts';
 import { stats } from './scenes/stats.ts';
 import { teams } from './scenes/teams.ts';
 import { workflows } from './scenes/workflows.ts';
-import { SIDEBAR_COLS } from './sidebar.ts';
+import { helpLegend, SIDEBAR_COLS } from './sidebar.ts';
 
 const SCENES = [teams, mixedCrew, livingCards, workflows, limits, stats];
 const IDS = SCENES.map((s) => s.id);
@@ -83,6 +83,11 @@ function advance(play: Play, action: { pick: number } | 'tick' | 'hold'): Play {
 /** Rows and cells to CSS lengths in the room's own units. */
 const rowsOf = (n: number) => 'calc(var(--rh) * ' + n + ')';
 const cellsOf = (n: number) => 'calc(var(--cw) * ' + n + ')';
+const place = (box: { top: number; left: number; width: number; height: number }) => ({
+  width: cellsOf(box.width),
+  height: rowsOf(box.height),
+  transform: 'translate(' + cellsOf(box.left) + ', ' + rowsOf(box.top) + ')',
+});
 
 /**
  * The room replica: scenes played on a grid of cells under the scene tabs,
@@ -99,6 +104,8 @@ export function Showcase() {
   const roomRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLDivElement>(null);
+  const helpRef = useRef<HTMLButtonElement>(null);
+  const legendRef = useRef<HTMLDivElement>(null);
   const size = useRoomSize(roomRef);
   const stacked = size.rows > ROOM_ROWS;
   const reduced = useSyncExternalStore(subscribeReduced, () => matchMedia(REDUCED).matches, () => false);
@@ -109,6 +116,7 @@ export function Showcase() {
   const [pill, setPill] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const [roving, setRoving] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
+  const [help, setHelp] = useState(false);
 
   useEffect(() => {
     if (!running) return;
@@ -164,7 +172,19 @@ export function Showcase() {
       ? providerPick.kind
       : undefined;
   const clock = reduced ? scene.keyFrameMs : play.t;
-  const { rows, hits } = useMemo(() => composeRoom(world, { t: clock, selection, provider, size }), [world, clock, selection, provider, size]);
+  const { rows, hits } = useMemo(() => composeRoom(world, { t: clock, selection, provider, help, size }), [world, clock, selection, provider, help, size]);
+
+  useEffect(() => {
+    if (help) legendRef.current!.focus();
+  }, [help]);
+  const openHelp = () => {
+    dispatch('hold');
+    setHelp(true);
+  };
+  const closeHelp = () => {
+    setHelp(false);
+    helpRef.current!.focus();
+  };
 
   const pickCard = (id: string) => {
     dispatch('hold');
@@ -272,7 +292,15 @@ export function Showcase() {
               </span>
               <span className="sc-title">{world.workspace} — rimz</span>
             </div>
-            <div className="sc-screen">
+            {/* RimZ's help: `?` opens it; any key or click closes it without acting underneath (render/mod.rs::draw_help_overlay). */}
+            <div
+              className="sc-screen"
+              onKeyDown={(e) => {
+                if (e.key !== '?' || help) return;
+                e.preventDefault();
+                openHelp();
+              }}
+            >
               <div
                 className={'sc-grid' + (play.run ? ' sc-fade' : '')}
                 aria-hidden="true"
@@ -303,12 +331,49 @@ export function Showcase() {
                     key={k.key}
                     onClick={k.pick}
                     onFocus={() => setRoving(k.key)}
-                    style={{ width: cellsOf(k.box.width), height: rowsOf(k.box.height), transform: 'translate(' + cellsOf(k.box.left) + ', ' + rowsOf(k.box.top) + ')' }}
+                    style={place(k.box)}
                     tabIndex={k === stop ? 0 : -1}
                     type="button"
                   />
                 ))}
               </div>
+              <button
+                aria-expanded={help}
+                aria-haspopup="dialog"
+                aria-label="Sidebar help: RimZ’s keys and glyphs"
+                className="sc-help"
+                onClick={openHelp}
+                ref={helpRef}
+                style={place({ ...hits.help, height: 1 })}
+                type="button"
+              />
+              {help && (
+                <div
+                  aria-label="Sidebar help"
+                  aria-modal="true"
+                  className="sc-legend"
+                  onBlur={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget)) setHelp(false);
+                  }}
+                  onClick={closeHelp}
+                  onKeyDown={(e) => {
+                    if (/^(Shift|Control|Alt|AltGraph|Meta)$/.test(e.key)) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    closeHelp();
+                  }}
+                  ref={legendRef}
+                  role="dialog"
+                  tabIndex={-1}
+                >
+                  {hits.legend && <span aria-hidden="true" className="sc-legend-box" style={place(hits.legend)} />}
+                  <ul className="sr-only">
+                    {helpLegend().map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           </div>
           <div className="sc-caps">

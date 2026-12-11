@@ -765,7 +765,8 @@ body:has(.landing) {
    pointer passes through to the grid and its hover titles. */
 .landing .sc-keys { position: absolute; inset: 0; pointer-events: none; }
 
-.landing .sc-key {
+.landing .sc-key,
+.landing .sc-help {
   position: absolute;
   top: 0;
   left: 0;
@@ -775,10 +776,13 @@ body:has(.landing) {
   border-radius: 3px;
 }
 
-.landing .sc-key:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
-/* A provider tab is one row tall; on touch widths its twin takes the tap, padded to 44px. */
+.landing .sc-key:focus-visible,
+.landing .sc-help:focus-visible,
+.landing .sc-legend:focus-visible > .sc-legend-box { outline: 2px solid var(--accent); outline-offset: -1px; }
+/* A provider tab and the help button are one row tall; on touch widths each takes the tap, padded to 44px. */
 @media (max-width: 1099.98px), (pointer: coarse) {
-  .landing .sc-key[data-tab] {
+  .landing .sc-key[data-tab],
+  .landing .sc-help {
     box-sizing: content-box;
     padding: 15px 2px;
     margin: -15px -2px;
@@ -786,6 +790,11 @@ body:has(.landing) {
     cursor: pointer;
   }
 }
+/* The footer's `? for help` takes the pointer itself; the open overlay covers the screen so a click only closes it. */
+.landing .sc-help { pointer-events: auto; cursor: pointer; }
+.landing .sc-legend { position: absolute; inset: 0; outline: none; }
+.landing .sc-legend-box { position: absolute; top: 0; left: 0; border-radius: 3px; }
+.landing .sc-help:hover,
 .landing .sc-key[data-hover] { background: rgba(192, 202, 245, 0.06); box-shadow: inset 0 0 0 1px rgba(192, 202, 245, 0.14); }
 
 /* Every scene's caption sits in one cell, so the tallest sets the height and a scene change moves nothing below. */
@@ -796,6 +805,8 @@ body:has(.landing) {
 .landing .cg { white-space: pre; }
 .landing .cg-r { display: flex; height: var(--rh); }
 .landing .cg-s { position: relative; flex: none; height: var(--rh); }
+/* A row cut through a meter (under the help overlay) cuts its drawing with it. */
+.landing .cg-s:has(> .px-meter, > .px-budget) { overflow: hidden; }
 .landing .cg-s.b { font-weight: 700; }
 .landing .cg-s.i { font-style: italic; }
 .landing .cg .g { display: inline-block; width: var(--cw); }

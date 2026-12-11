@@ -53,10 +53,10 @@ export type RoomSize = { cols: number; rows: number };
 
 export function composeRoom(
   world: World,
-  { t, selection, provider, size = { cols: ROOM_COLS, rows: ROOM_ROWS } }: { t: number; selection: string; provider?: Kind; size?: RoomSize },
+  { t, selection, provider, help, size = { cols: ROOM_COLS, rows: ROOM_ROWS } }: { t: number; selection: string; provider?: Kind; help?: boolean; size?: RoomSize },
 ): { rows: Row[]; hits: Hits } {
   const tick = Math.floor(t / TICK_MS);
-  const sidebar = composeSidebar(world, { height: ROOM_ROWS - 1, selection, tick, provider });
+  const sidebar = composeSidebar(world, { height: ROOM_ROWS - 1, selection, tick, provider, help });
   const { panes, rects } = paneRects(world, selection, size);
   const active = rects.find((r) => r.id === selection)!;
 
@@ -122,5 +122,7 @@ export function composeRoom(
     }
     rows.push(row);
   }
-  return { rows, hits: { cards: sidebar.hits.cards.map((h) => ({ ...h, top: h.top + 1 })), tabs: sidebar.hits.tabs.map((h) => ({ ...h, top: h.top + 1 })) } };
+  const below = <T extends { top: number }>(h: T): T => ({ ...h, top: h.top + 1 });
+  const { cards, tabs, help: footer, legend } = sidebar.hits;
+  return { rows, hits: { cards: cards.map(below), tabs: tabs.map(below), help: below(footer), legend: legend && below(legend) } };
 }

@@ -1,4 +1,4 @@
-import { blank, cells, countdown, fit, pin, rowWidth, seg, type Row, type Segment } from './cells.ts';
+import { blank, cells, clip, countdown, fit, pin, rowWidth, seg, type Row, type Segment } from './cells.ts';
 import { FRAMES, G, HOUR_FACES } from './glyphs.ts';
 import { blend, brand, budgetTone, contextHeat, heatTone, lift, tone, type Kind } from './palette.ts';
 import type { Block, Booking, Budget, Cache, Card, Entry, Group, Pipeline, Provider, Role, Strip, Tokens, Totals, Trigger, World } from './world.ts';
@@ -22,6 +22,10 @@ export type Hits = {
   cards: { id: string; top: number; height: number; label: string }[];
   /** `shown`: the tab whose provider the dashboard shows. */
   tabs: { kind: Kind; top: number; left: number; width: number; label: string; shown: boolean }[];
+  /** The footer's `? for help`. */
+  help: { top: number; left: number; width: number };
+  /** The open help overlay's box. */
+  legend?: { top: number; left: number; width: number; height: number };
 };
 
 /**
@@ -33,7 +37,7 @@ export type Hits = {
  */
 export function composeSidebar(
   world: World,
-  { height, selection, tick, provider }: { height: number; selection: string; tick: number; provider?: Kind },
+  { height, selection, tick, provider, help }: { height: number; selection: string; tick: number; provider?: Kind; help?: boolean },
 ): { rows: Row[]; hits: Hits } {
   const cards = world.groups.flatMap((g) => g.cards);
   const kindOf = (id: string) => cards.find((c) => c.id === id)?.kind;
@@ -48,6 +52,7 @@ export function composeSidebar(
   const hits: Hits = {
     cards: [],
     tabs: dash.tabs.map((t) => ({ ...t, top: height - bottom.length + t.top, left: 1 + t.left })),
+    help: { top: height - 1, left: 1 + CONTENT - cells(HELP), width: cells(HELP) },
   };
   world.groups.forEach((group, i) => {
     if (i > 0) body.push(framed([], 'none'));
@@ -69,7 +74,17 @@ export function composeSidebar(
   });
   const shown = body.slice(0, viewport);
   while (shown.length < viewport) shown.push(framed([], 'none'));
-  return { rows: [...top, ...shown, ...bottom], hits };
+  const rows = [...top, ...shown, ...bottom];
+  if (help) {
+    // render/mod.rs::draw_help_overlay: flush right, on the dashboard's top edge, clipped to the cards' rows.
+    const box = helpBox();
+    const y = Math.max(top.length, top.length + viewport - box.length);
+    const x = SIDEBAR_COLS - rowWidth(box[0]);
+    const shownBox = box.slice(0, top.length + viewport - y);
+    shownBox.forEach((row, i) => (rows[y + i] = [...clip(rows[y + i], x), ...row]));
+    hits.legend = { top: y, left: x, width: rowWidth(box[0]), height: shownBox.length };
+  }
+  return { rows, hits };
 }
 
 // Frames: the gutters either side of the 52 content cells (sections/mod.rs::with_gutter).
@@ -169,7 +184,8 @@ function cockpit(world: World): Row[] {
   const cards = world.groups.flatMap((g) => g.cards);
   const spend = cards.reduce((n, c) => n + c.usd, world.spendBase);
   const roles = cards.map((c) => bucketOf(c.role));
-  const bucket = (glyph: string, role: Bucket, fg: string, title: string): Row => {
+  const bucket = (role: Bucket, title: string): Row => {
+    const { glyph, fg } = STATUS[role];
     const n = roles.filter((r) => r === role).length;
     const label = title + ': ' + n;
     return n === 0
@@ -197,15 +213,15 @@ function cockpit(world: World): Row[] {
     [seg('─'.repeat(CONTENT), { fg: tone.rule, dim: true })],
     pin(
       join([
-        bucket(G.ask, 'ask', tone.warn, 'Waiting on you'),
-        bucket(G.failed, 'failed', tone.alarm, 'Failed'),
-        bucket(G.paused, 'paused', tone.cool, 'Paused'),
-        bucket(G.done, 'done', tone.good, 'Done'),
+        bucket('ask', 'Waiting on you'),
+        bucket('failed', 'Failed'),
+        bucket('paused', 'Paused'),
+        bucket('done', 'Done'),
       ]),
       join([
-        bucket(G.working, 'working', tone.clay, 'Working'),
-        bucket(G.sleeping, 'sleeping', tone.cool, 'Sleeping'),
-        bucket(G.idle, 'idle', tone.body, 'Idle'),
+        bucket('working', 'Working'),
+        bucket('sleeping', 'Sleeping'),
+        bucket('idle', 'Idle'),
       ]),
       CONTENT,
     ),
@@ -214,6 +230,17 @@ function cockpit(world: World): Row[] {
 }
 
 type Bucket = 'ask' | 'failed' | 'paused' | 'done' | 'working' | 'sleeping' | 'idle';
+
+/** Each status's glyph and resting tone (labels/glyphs.rs::status_rest_style), in the cockpit and the help legend. */
+const STATUS: Record<Bucket, { glyph: string; fg: string }> = {
+  ask: { glyph: G.ask, fg: tone.warn },
+  failed: { glyph: G.failed, fg: tone.alarm },
+  paused: { glyph: G.paused, fg: tone.cool },
+  done: { glyph: G.done, fg: tone.good },
+  working: { glyph: G.working, fg: tone.clay },
+  sleeping: { glyph: G.sleeping, fg: tone.cool },
+  idle: { glyph: G.idle, fg: tone.body },
+};
 
 const bucketOf = (role: Role): Bucket =>
   role === 'asking' ? 'ask' : role === 'paused' ? 'paused' : role === 'sleeping' ? 'sleeping' : role === 'idle' ? 'idle' : role === 'done' ? 'done' : 'working';
@@ -546,6 +573,97 @@ function cacheLine(card: Card): Row | null {
   return row;
 }
 
+// The help overlay (chrome.rs::help_lines, help_body_rows and help_grid): the
+// default sidebar keys and the room's tmux chords, the status glyphs, in a box.
+
+const HELP = '? for help';
+
+type HelpEntry = { icon?: Segment; key: string; label: string };
+
+const helpIcon = (glyph: string): Segment => seg(glyph, { fg: tone.muted });
+const e = (icon: Segment | undefined, key: string, label: string): HelpEntry => ({ icon, key, label });
+
+const HELP_SECTIONS = ((): [string, [HelpEntry, HelpEntry?][]][] => {
+  const status = (b: Bucket): Segment => seg(STATUS[b].glyph, { fg: STATUS[b].fg });
+  const [move, focus, inbox, read] = [G.keysMove, G.keysFocus, G.keysInbox, G.keysRead].map(helpIcon);
+  return [
+  [
+    'keys',
+    [
+      [e(undefined, '/', 'search'), e(helpIcon(G.keysDismiss), 'Esc', 'clear')],
+      [e(move, 'j/k', 'cards/entries'), e(move, 'J/K', 'worktrees')],
+      [e(move, 'gg/G', 'ends'), e(move, '^f/^b', 'page')],
+      [e(focus, '1-9', 'direct'), e(move, '^d/^u', 'half page')],
+      [e(inbox, 'n/N', 'next/prev'), e(move, 'H/M/L', 'screen')],
+      [e(focus, 'Tab', 'last card'), e(focus, 'Enter', 'focus/open')],
+      [e(read, 'm', 'read/unread'), e(read, 'U', 'read all')],
+      [e(helpIcon(G.keysAccounts), '←/→', 'account tabs'), e(helpIcon(G.keysReload), 'R', 'reload')],
+      [e(undefined, 'zi', 'inactive fold'), e(move, '</>', 'width')],
+      [e(undefined, 'za', 'card fold'), e(undefined, 'zR/zM', 'all groups')],
+      [e(undefined, 'dd', 'close'), e(undefined, ':', 'commands')],
+      [e(undefined, 'o/O', 'new agent'), e(undefined, '.', 'repeat')],
+      [e(focus, 'q', 'return'), e(move, '=', 'reset width')],
+      [e(undefined, '^l', 'redraw')],
+    ],
+  ],
+  [
+    'filter',
+    [
+      [e(status('ask'), 'f?', 'waiting'), e(status('failed'), 'f!', 'attention')],
+      [e(status('paused'), 'fp', 'paused'), e(status('done'), 'fd', 'done')],
+      [e(status('working'), 'fw', 'working'), e(status('idle'), 'fi', 'idle')],
+      [e(status('sleeping'), 'fz', 'sleeping'), e(inbox, 'fn', 'needs you')],
+      [e(helpIcon(G.keysUnread), 'fu', 'unread'), e(helpIcon(G.keysAll), 'F', 'all')],
+    ],
+  ],
+];
+})();
+const ROOM_KEYS = [e(helpIcon(G.keysSidebar), 'alt p', 'sidebar'), e(undefined, 'alt g', 'zoom')];
+
+/** The overlay's entries as sentences, for a screen reader. */
+export function helpLegend(): string[] {
+  const say = (entries: (HelpEntry | undefined)[]) =>
+    entries
+      .filter((x) => x !== undefined)
+      .map((x) => x.key + ' ' + x.label)
+      .join(', ');
+  return [...HELP_SECTIONS.map(([name, rows]) => name + ': ' + say(rows.flat())), say(ROOM_KEYS), 'notices: rimz doctor'];
+}
+
+function helpBox(): Row[] {
+  const entry = ({ icon: mark, key, label }: HelpEntry, keyWidth = cells(key)): Row => [
+    mark ?? blank(1),
+    blank(1),
+    seg(key, { fg: tone.accent, bold: true }),
+    blank(keyWidth - cells(key) + 1),
+    seg(label, { fg: tone.faint }),
+  ];
+  const lefts = HELP_SECTIONS.flatMap(([, rows]) => rows.map(([left]) => left));
+  const rights = HELP_SECTIONS.flatMap(([, rows]) => rows.flatMap(([, right]) => (right ? [right] : [])));
+  const leftKey = Math.max(...lefts.map((l) => cells(l.key)));
+  const leftHalf = 3 + leftKey + Math.max(...lefts.map((l) => cells(l.label)));
+  const rightKey = Math.max(...rights.map((r) => cells(r.key)));
+  const body: Row[] = [
+    ...HELP_SECTIONS.flatMap(([name, rows], i) => [
+      ...(i ? [[]] : []),
+      [seg(name, { fg: tone.faint })],
+      ...rows.map(([left, right]) => (right ? [...fit(entry(left, leftKey), leftHalf + 2), ...entry(right, rightKey)] : entry(left, leftKey))),
+    ]),
+    [],
+    ...ROOM_KEYS.map((k) => entry(k)),
+    [seg(G.alert, { fg: tone.caution, bold: true }), seg(' notices   ', { fg: tone.faint }), seg('rimz doctor', { fg: tone.accent, bold: true })],
+  ];
+  const width = Math.max(...body.map(rowWidth)) + 4;
+  const line = (glyph: string, n: number) => seg(glyph.repeat(n), { fg: tone.muted });
+  const caption = ' any key to close ';
+  const side = width - 2 - cells(caption);
+  return [
+    [line('╭', 1), line(' help ', 1), line('─', width - 8), line('╮', 1)],
+    ...body.map((row) => [line('│', 1), blank(1), ...fit(row, width - 4), blank(1), line('│', 1)]),
+    [line('╰', 1), line('─', Math.floor(side / 2)), line(caption, 1), line('─', side - Math.floor(side / 2)), line('╯', 1)],
+  ];
+}
+
 // Delegation bands (agent_card/mod.rs::delegation_title, bands.rs, waits.rs, launched.rs).
 
 function delegation(card: Card, tick: number): Row[] {
@@ -690,7 +808,7 @@ function dashboard(world: World, rail: Provider[], active: Kind): { rows: Row[];
       wmRow('W', world.week, week, 'This week'),
       wmRow('M', world.month, week, 'This month'),
       [],
-      pin([], [seg('? for help', { fg: tone.faint })], CONTENT),
+      pin([], [seg(HELP, { fg: tone.faint })], CONTENT),
     ],
     tabs: tabs.tabs.filter((t) => rail.find((p) => p.kind === t.kind)!.block).map((t) => ({ ...t, top: 1, shown: t.kind === active })),
   };
