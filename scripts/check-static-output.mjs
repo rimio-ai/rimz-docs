@@ -129,6 +129,19 @@ assert.ok(
   homeHtml.includes('tmux or Zellij you already use') && homeHtml.includes('rimz hooks uninstall'),
   'the hero no longer says how RimZ plugs into your multiplexer and your agents',
 );
+// The showcase server-renders scene 1's key frame, so the room reads before its script runs.
+assert.ok(homeHtml.includes('id="showcase"'), 'the homepage dropped the #showcase anchor');
+for (const scene of ['Teams', 'Mixed crew', 'Living cards', 'Workflows', 'Limits', 'Stats']) {
+  assert.match(
+    homeHtml,
+    new RegExp(`role="tab"[^>]*>${scene}<`),
+    `the showcase is missing its ${scene} tab`,
+  );
+}
+assert.ok(
+  homeHtml.includes('plan per-line tax rounding for checkout'),
+  "the showcase does not render scene 1's key frame",
+);
 for (const section of ['What it does', 'Everyday moves', 'id="install"']) {
   assert.ok(homeHtml.includes(section), `the homepage is missing the ${section} section`);
 }
