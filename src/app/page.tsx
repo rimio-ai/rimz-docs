@@ -322,19 +322,19 @@ export default function HomePage() {
             <p>Built with RimZ, by a fleet of agents and the humans who answer them.</p>
           </div>
           <div className="foot-col">
-            <h4>Docs</h4>
+            <h2>Docs</h2>
             <Link href={quickstartUrl} prefetch={false}>Quickstart</Link>
             <Link href={docsUrl} prefetch={false}>Guide</Link>
             <Link href={agentSupportUrl} prefetch={false}>Agent support</Link>
           </div>
           <div className="foot-col">
-            <h4>Project</h4>
+            <h2>Project</h2>
             <a href={productGitHubUrl}>GitHub</a>
             <a href={releaseUrl}>Releases</a>
             <a href={productGitHubUrl + '/blob/main/LICENSE'}>License</a>
           </div>
           <div className="foot-col">
-            <h4>For agents</h4>
+            <h2>For agents</h2>
             <a href={withBasePath('/llms.txt')}>llms.txt</a>
             <a href={withBasePath('/llms-full.txt')}>llms-full.txt</a>
           </div>
