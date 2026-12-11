@@ -108,6 +108,7 @@ export function Showcase() {
   const [providerPick, setProviderPick] = useState<{ kind: Kind; from?: Kind; at: number; run: number } | null>(null);
   const [pill, setPill] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const [roving, setRoving] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
 
   useEffect(() => {
     if (!running) return;
@@ -281,9 +282,12 @@ export function Showcase() {
                   if (hit?.tab) pickProvider(hit.tab);
                   else if (hit?.card) pickCard(hit.card);
                 }}
+                onMouseLeave={() => setHovered(null)}
                 onMouseMove={(e) => {
-                  e.currentTarget.style.cursor = target(e) ? 'pointer' : '';
+                  const hit = target(e);
+                  setHovered(hit?.tab ? 'tab:' + hit.tab : hit?.card ? 'card:' + hit.card : null);
                 }}
+                style={{ cursor: hovered ? 'pointer' : undefined }}
               >
                 <CellGrid rows={rows} />
               </div>
@@ -294,6 +298,7 @@ export function Showcase() {
                     aria-label={k.label}
                     aria-pressed={k.pressed}
                     className="sc-key"
+                    data-hover={k.key === hovered ? '' : undefined}
                     key={k.key}
                     onClick={k.pick}
                     onFocus={() => setRoving(k.key)}
