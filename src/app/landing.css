@@ -17,6 +17,17 @@
    into the Fumadocs pages.
    ============================================================ */
 
+/* The canvas behind the page (scrollbar, overscroll) is dark too. The docs'
+   theme provider writes color-scheme inline on html, hence !important. */
+html:has(.landing) {
+  color-scheme: dark !important;
+  background: #07080a;
+}
+
+body:has(.landing) {
+  background: #07080a;
+}
+
 .landing {
   --bg: #07080a;
   --bg-raise: #0c0e11;
