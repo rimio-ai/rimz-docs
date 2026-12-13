@@ -133,7 +133,7 @@ These keys always take a string: a value that parses as another TOML type is wri
 | `accounts.use.<kind>` | an account name or `default`; declaration is checked when a room resolves that provider's account for start or launch, not by `set`. Prefer [`rimz accounts use --global`](/docs/reference/cli/accounts#use), which preflights a named account before selecting it. `accounts.use` itself and deeper paths are not settable. |
 | `accounts.<kind>.<name>.label` | a display-only string following the [account label rules](/docs/reference/cli/accounts#kinds-names-and-homes). `set` validates it and declares the account when `<name>` is not yet declared, so check the name; clear with `rimz accounts add <kind> <name> --label ''`. |
 | `accounts.capacity.<kind>.<plan_key>.until` | an optional inclusive calendar date `YYYY-MM-DD` evaluated in the configured `timezone`; requires `units` on the same entry; see [accounts](/docs/customization/configuration#accounts) |
-| `harness.auto_redeem.min_gain`, `harness.auto_redeem.<kind>.min_gain` | a duration (`s`, `m`, `h`, `d`); default `72h`; see [auto-redeem](/docs/customization/configuration#auto-redeem) |
+| `harness.auto_redeem.min_gain`, `harness.auto_redeem.<kind>.min_gain` | a positive duration (`s`, `m`, `h`, `d`); default `72h`; see [auto-redeem](/docs/customization/configuration#auto-redeem) |
 | `gc.older_than` | a duration such as `8h` or `3d` (default `7d`) |
 | `gc.tmp_grace` | a positive duration (`s`, `m`, `h`, `d`); default `1d`, separate from owned-state retention |
 | `gc.transcript_retention` | `forever` (default) or a positive duration (`s`, `m`, `h`, `d`); governs transcript and message history together |
@@ -170,6 +170,7 @@ These keys follow the general rule, and `set` checks their format:
 | A key RimZ does not know | `` unknown config key `KEY` `` |
 | A retired `[resume]` redeem key (`resume.auto_redeem`, `resume.auto_redeem_min_gain`, `resume.spend_order`), for `get` and `unset` too | `` config key `KEY` is retired; set `NEW` under `[harness.auto_redeem]`, or under a provider's subtable such as `[harness.auto_redeem.codex]` `` |
 | A retired `[throttle]` check key (`throttle.check`, `throttle.check-timeout`), for `get` and `unset` too | `` config key `KEY` is retired; delete it from ~/.rimz/config.toml; `[middleware] launch` replaces it `` |
+| The retired `lsp.kill-floor-percent` key, for `get` and `unset` too | `` config key `lsp.kill-floor-percent` is retired; the watchdog now stops servers at the reserve (`reserve-percent`, `reserve-min`) `` |
 | A `tiers.display` key whose model name contains a dot, such as `tiers.display.deepseek-v4.1-flash`, for `get` and `unset` too | `` config key `KEY` splits the model name `MODEL` at its dots; write `"MODEL" = "<tier>"` under `[tiers.display]` in ~/.rimz/config.toml instead `` |
 | A whole table, such as `theme.display`, `accounts.use`, or `loop.tasks.<name>`, and any key under `keys.bind` | `` unknown config key `KEY` ``. Set one field inside the table, or edit it in the file. |
 | `notifications`, `palette` | `` config key `KEY` contains the array of tables `TABLE`; edit <path to config.toml> ``, where `TABLE` is `notifications.handler` or `palette.pins` |
@@ -181,7 +182,7 @@ These keys follow the general rule, and `set` checks their format:
 
 Strict loads (`get`, and the validation inside `set`) refuse a `config.toml` that holds a retired setting, and name the fix:
 
-- `harness.idle_compact_after`, or an `idle_compact` value that is not `off` or a token floor (`auto`, `always`, `on`, or a duration such as `25m`): run `rimz setup`, or run `rimz config set harness.idle_compact 100k` and delete `idle_compact_after`. See [setup's repair](/docs/getting-started/setup) for keeping current preferences.
+- `harness.idle_compact_after`, or a recognized retired `idle_compact` value (`auto`, `always`, `on`, or a duration such as `25m`): run `rimz setup`, or run `rimz config set harness.idle_compact 100k` and delete `idle_compact_after`. See [setup's repair](/docs/getting-started/setup) for keeping current preferences.
 - A `[agents.profiles]`, `[agents.teams]`, `[subagents.profiles]`, or `[profiles]` table: move each entry into its Markdown definition file.
 - `[throttle] check` or `[throttle] check-timeout`: refused as removed; delete the key from `~/.rimz/config.toml` (`[middleware] launch` replaces them).
 
