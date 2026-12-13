@@ -81,7 +81,7 @@ A key RimZ knows but that has no stored value and no printed default fails with 
 
 ```console
 $ rimz config set theme "Catppuccin Mocha"
-set theme.scheme = "Catppuccin Mocha"  (was unset)
+set theme.scheme = "Catppuccin Mocha"  (was "TokyoNight Night", the default)
 ```
 
 It runs these steps, and stops without writing at the first one that fails:
@@ -140,7 +140,10 @@ These keys always take a string: a value that parses as another TOML type is wri
 | `gc.team_notes_retention` | `forever` (default) or a positive duration (`s`, `m`, `h`, `d`); removes whole closed team-note runs by their newest recursive entry modification |
 | `gc.tmp_floor_min` | a byte size (`B`, `KB`, `KiB`, `MB`, `MiB`, `GB`, `GiB`, or decimal `K`/`M`/`G`); default `10GiB` |
 | `remote.paste_max` | a byte size, as `gc.tmp_floor_min`; default `1GiB`, the largest total of one `rimz remote connect` upload |
+| `throttle.min-memory`, `throttle.min-disk` | a positive byte size, as `gc.tmp_floor_min`; unset by default; see [agent start limits](/docs/customization/configuration#agent-start-limits) |
+| `agents.hibernate.after`, `agents.hibernate.deep_after` | a duration from `0s` through `24h` (`s`, `m`, `h`, `d`) with `deep_after >= after`; defaults `30m` and `120m`; see [agent hibernation](/docs/customization/configuration#agent-hibernation) |
 | `agents.hibernate.unload_after` | `off` or a duration from `0s` through `30d` (`s`, `m`, `h`, `d`); default `6h`; see [agent hibernation](/docs/customization/configuration#agent-hibernation) |
+| `agents.startup-relaunch-wait` | a duration from `0s` through `24h` (`s`, `m`, `h`, `d`); default `3s`; see [startup relaunches](/docs/customization/configuration#startup-relaunches) |
 
 The two shorthands write the full key: `rimz config set theme <name>` sets `theme.scheme`, and `rimz config set theme.glyphs <set>` sets `theme.glyphs.set`. Each refuses a value that is not a string.
 
@@ -200,7 +203,7 @@ Four keys check or change the machine beyond the file.
 
 ```console
 $ rimz config set theme.display.highlight_steps.band 128
-set theme.display.highlight_steps.band = 128  (was unset)
+set theme.display.highlight_steps.band = 128  (was 5, the default)
 $ rimz config unset theme.display.highlight_steps.band
 unset theme.display.highlight_steps.band  (was 128; default 5)
 $ rimz config unset theme.display.highlight_steps.band
