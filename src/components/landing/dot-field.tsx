@@ -12,6 +12,12 @@ import { useEffect, useRef } from 'react';
  * fill colour per row, stops when it leaves the viewport (and, with
  * requestAnimationFrame, in a hidden tab), and renders a single still frame
  * under prefers-reduced-motion.
+ *
+ * The relief flattens with distance. Its three waves have unrelated periods,
+ * so their crests drift in and out of step; at full height in the far rows a
+ * crest rises faster than perspective shrinks it, a farther row lands in front
+ * of a nearer one, and the see-through sheet breaks into streaks a few seconds
+ * after load. Damping by depth keeps every row in order at every phase.
  */
 export function DotField({ className, variant = 'hero' }: { className?: string; variant?: 'hero' | 'band' }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -64,9 +70,10 @@ export function DotField({ className, variant = 'hero' }: { className?: string; 
         ctx.fillStyle = amber ? 'rgba(252, 238, 10,' + alpha.toFixed(3) + ')' : 'rgba(0, 200, 255,' + alpha.toFixed(3) + ')';
         const s = Math.max(0.6, 2.1 - z * 0.17);
         const rowWave = Math.cos(z * 0.6 - t * 0.3) * 0.22;
+        const relief = 1 / (1 + 0.3 * (z - 1.2));
         for (let i = 0; i < COLS; i += amber ? 3 : 1) {
           const x = xs[i];
-          const y = wave[i] + rowWave + Math.sin((x + z) * 0.35) * 0.15;
+          const y = (wave[i] + rowWave + Math.sin((x + z) * 0.35) * 0.15) * relief;
           const sx = width / 2 + (x * fov) / z;
           const sy = horizon + ((camY - y) * fov) / z / 2.2 + (0.5 - sx / width) * height * tilt;
           if (sx < -4 || sx > width + 4 || sy < -4 || sy > height + 4) continue;
