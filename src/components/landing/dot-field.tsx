@@ -4,8 +4,8 @@ import { useEffect, useRef } from 'react';
 
 /**
  * A perspective sheet of dots rolling toward the horizon: the page's one
- * piece of pure atmosphere. Blue dots carry the surface; every fifth row runs
- * in amber, sparser, like the tick marks of an instrument.
+ * piece of pure atmosphere. Cyan dots carry the surface; every fifth row runs
+ * in neon yellow, sparser, like the tick marks of an instrument.
  *
  * Plain 2D canvas, no WebGL, to keep the page light. Its cost is main-thread
  * time while the page idles, so it draws at most 30 frames a second, one
@@ -59,9 +59,9 @@ export function DotField({ className, variant = 'hero' }: { className?: string; 
         const amber = j % 5 === 0;
         // fade out at the horizon, fade in where rows wrap at the near edge
         const depthFade = (1 - ((z - 1.2) / 9) * 0.8) * Math.min(1, slot / 2);
-        const alpha = Math.max(0, depthFade) * (amber ? 0.85 : 0.55);
+        const alpha = Math.max(0, depthFade) * (amber ? 0.95 : 0.65);
         if (alpha < 0.03) continue;
-        ctx.fillStyle = amber ? 'rgba(255, 168, 76,' + alpha.toFixed(3) + ')' : 'rgba(110, 150, 255,' + alpha.toFixed(3) + ')';
+        ctx.fillStyle = amber ? 'rgba(252, 238, 10,' + alpha.toFixed(3) + ')' : 'rgba(0, 200, 255,' + alpha.toFixed(3) + ')';
         const s = Math.max(0.6, 2.1 - z * 0.17);
         const rowWave = Math.cos(z * 0.6 - t * 0.3) * 0.22;
         for (let i = 0; i < COLS; i += amber ? 3 : 1) {
